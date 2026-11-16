@@ -181,37 +181,52 @@ function renderChallenge(state, me) {
   show('challenge');
 }
 
+let shownTurn = ''; // so a state update doesn't wipe what the player is typing
+
 function renderToplist(state, me) {
   const t = state.toplist;
   const mine = state.you.toplist;
-  const last = mine.last;
+  const r = t.result;
+  const myTurn = !r && !t.revealed && t.turnIds.includes(me.id);
+  const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
 
-  $('pl-meta').textContent = `${t.found} of ${t.slots.length} found`;
-  $('pl-title').textContent = t.revealed ? "Time's up!" : t.title;
-  $('pl-input').hidden = t.revealed;
-  $('pl-send').hidden = t.revealed;
-
-  let feedback = '';
-  let tone = '';
-  if (t.revealed) {
-    feedback = mine.points ? `+${mine.points}` : '';
-    tone = 'hit';
-  } else if (last?.status === 'hit') {
-    feedback = `${last.text} is #${last.rank}! +${last.points}`;
-    tone = 'hit';
-  } else if (last?.status === 'taken') {
-    feedback = `${last.text}: ${last.by} got there first`;
-  } else if (last?.status === 'yours') {
-    feedback = `You already found ${last.text}`;
-  } else if (last) {
-    feedback = `${last.text} is not on the list`;
-    tone = 'miss';
+  const turnKey = `${t.index}/${t.turnNumber}`;
+  if (myTurn && shownTurn !== turnKey) {
+    shownTurn = turnKey;
+    $('pl-input').value = '';
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
   }
-  $('pl-feedback').textContent = feedback;
-  $('pl-feedback').className = `feedback ${tone}`;
-  $('pl-tally').textContent = t.revealed
-    ? `You found ${mine.hits} · Your score: ${me.score}`
-    : `You have found ${mine.hits} · +${mine.points} points`;
+
+  $('pl-meta').textContent = mine.team ? `${t.title} · Team ${mine.team}` : t.title;
+  $('pl-input').hidden = !myTurn;
+  $('pl-send').hidden = !myTurn;
+  $('pl-points').hidden = !(r || t.revealed);
+
+  let title = '';
+  let sub = '';
+  let points = '';
+  if (t.revealed) {
+    title = 'That was the whole list!';
+    points = `+${mine.gained}`;
+    sub = `Your score: ${me.score}`;
+  } else if (r) {
+    title = r.timedOut ? `${r.by} ran out of time` : r.rank === null ? `“${r.text}” is not on the list` : `${r.text} is #${r.rank}`;
+    points = r.points ? `+${r.points}` : '';
+    sub = r.points ? `for ${r.by}` : '';
+  } else if (myTurn) {
+    title = `${mine.team ? "Your team's turn" : 'Your turn'}! Name something near the ${end} of the list`;
+    sub = mine.note
+      ? `${mine.note.text} is already taken by ${mine.note.by}. Try another!`
+      : mine.teammates.length
+        ? `Agree with ${mine.teammates.join(' and ')}. The first answer sent counts.`
+        : t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
+  } else {
+    title = `${t.turnBy} is guessing…`;
+    sub = `They are aiming for the ${end.toLowerCase()} of the list`;
+  }
+  $('pl-title').textContent = title;
+  $('pl-points').textContent = points;
+  $('pl-sub').textContent = sub;
   show('toplist');
 }
 
@@ -252,8 +267,7 @@ $('toplist-view').addEventListener('submit', (e) => {
   const text = $('pl-input').value.trim();
   if (!text) return;
   socket.emit('player:toplist-guess', text);
-  $('pl-input').value = '';
-  $('pl-input').focus(); // keep the keyboard open for the next guess
+  if (navigator.vibrate) navigator.vibrate(30);
 });
 
 $('pc-form').addEventListener('submit', (e) => {

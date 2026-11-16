@@ -328,7 +328,22 @@ button.quiet { background: transparent; color: var(--muted); font-weight: 500; p
 
 /* ---------- Shared screen: top list round ---------- */
 
-.toplist-stage { height: 100vh; padding: 3vh 3vw; gap: 2vh; }
+.toplist-stage { height: 100vh; padding: 3vh 3vw; gap: 1.5vh; }
+.toplist-stage h1 { font-size: clamp(24px, 3vw, 52px); text-wrap: balance; }
+.tl-result { font-size: clamp(16px, 1.8vw, 30px); font-weight: 700; color: var(--muted); min-height: 1.3em; }
+.tl-result.hit { color: var(--gold); }
+.tl-result.miss { color: #ff9c95; }
+.sides { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.sides li {
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: clamp(12px, 1.2vw, 20px);
+  color: var(--muted);
+}
+.sides b { color: var(--text); }
+.sides li.active { background: var(--accent); color: #ffd9d6; }
+.sides li.active b { color: #fff; }
 .board {
   list-style: none;
   margin: 0;
@@ -358,10 +373,6 @@ button.quiet { background: transparent; color: var(--muted); font-weight: 500; p
 .slot-side { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; font-size: 0.85em; }
 .slot.found { background: var(--gold); color: #111; }
 .slot.found .slot-rank { color: #3d3210; }
+.slot.latest { outline: 3px solid #fff; }
 .slot.missed { background: transparent; outline: 1px solid var(--panel); color: var(--muted); }
 
-/* ---------- Phone: top list round ---------- */
-
-.feedback { font-size: 20px; font-weight: 700; min-height: 1.3em; overflow-wrap: anywhere; }
-.feedback.hit { color: var(--gold); }
-.feedback.miss { color: #ff9c95; }

@@ -24,6 +24,7 @@
         <button id="start-quotes" type="button">Start quotes</button>
         <button id="start-challenge" type="button">Start challenge</button>
         <button id="start-toplist" type="button">Start top list</button>
+        <button id="start-toplist-teams" type="button">Start top list (teams)</button>
         <button id="reset-scores" class="quiet" type="button">Reset scores</button>
       </div>
       <p id="host-error" class="error" hidden></p>
@@ -93,7 +94,9 @@
   <main id="toplist-view" class="stage toplist-stage" hidden>
     <p id="tl-meta" class="muted q-meta"></p>
     <h1 id="tl-title"></h1>
+    <p id="tl-result" class="tl-result"></p>
     <div class="timer"><div class="timer-bar"></div></div>
+    <ul id="tl-sides" class="sides"></ul>
     <ol id="tl-board" class="board"></ol>
     <div class="stage-footer">
       <p id="tl-status" class="muted"></p>

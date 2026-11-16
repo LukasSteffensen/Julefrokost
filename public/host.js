@@ -85,6 +85,7 @@ $('start-quiz').addEventListener('click', () => startRound('quiz'));
 $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
 $('start-toplist').addEventListener('click', () => startRound('toplist'));
+$('start-toplist-teams').addEventListener('click', () => startRound('toplist-teams'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
 
@@ -264,16 +265,52 @@ $('ch-next').addEventListener('click', () => socket.emit('host:next'));
 
 function renderToplist(state) {
   const t = state.toplist;
+  const r = t.result;
   const isLast = t.index === t.total - 1;
+  const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
 
-  $('tl-meta').textContent = t.total > 1 ? `Top list ${t.index + 1} of ${t.total}` : 'Top list';
-  $('tl-title').textContent = t.title;
+  $('tl-meta').textContent = [t.title, t.revealed ? 'The whole list' : `Turn ${t.turnNumber} of ${t.turnCount}`].join(' · ');
 
-  $('tl-board').style.setProperty('--rows', Math.ceil(t.slots.length / 5));
+  let headline = '';
+  let detail = '';
+  if (t.revealed) {
+    headline = 'Here is the whole list';
+  } else if (!r) {
+    headline = `${t.turnBy}: name something near the ${end}`;
+    detail = t.prompt;
+  } else if (r.timedOut) {
+    headline = `${r.by} ran out of time`;
+  } else if (r.rank === null) {
+    headline = `“${r.text}” is not on the list`;
+    detail = `Nothing for ${r.by}`;
+  } else {
+    headline = `${r.text} is #${r.rank}`;
+    detail = `+${r.points} for ${r.by} · aiming for the ${r.stage === 'top' ? 'top' : 'bottom'}`;
+  }
+  $('tl-title').textContent = headline;
+  $('tl-result').textContent = detail;
+  $('tl-result').className = 'tl-result' + (r ? (r.points ? ' hit' : ' miss') : '');
+
+  // Who is playing (and, in team mode, with whom). The side whose turn it is lights up.
+  $('tl-sides').replaceChildren(
+    ...t.sides.map((side) => {
+      const li = document.createElement('li');
+      li.className = side.active ? 'active' : '';
+      const label = document.createElement('b');
+      label.textContent = side.label;
+      li.append(label);
+      if (t.teamMode) li.append(` ${side.members.join(', ')}`);
+      return li;
+    })
+  );
+
+  const rows = t.slots.length <= 100 ? 20 : 25;
+  $('tl-board').style.setProperty('--rows', rows);
   $('tl-board').replaceChildren(
     ...t.slots.map((slot) => {
       const li = document.createElement('li');
       li.className = 'slot' + (slot.by ? ' found' : slot.name ? ' missed' : '');
+      if (r && r.rank === slot.rank) li.classList.add('latest');
 
       const rank = document.createElement('span');
       rank.className = 'slot-rank';
@@ -286,20 +323,18 @@ function renderToplist(state) {
         name.textContent = slot.name;
         const side = document.createElement('span');
         side.className = 'slot-side';
-        side.textContent = slot.by ?? (slot.count === null ? '' : slot.count);
+        side.textContent = slot.by ?? '';
         li.append(name, side);
       }
       return li;
     })
   );
 
-  $('tl-status').textContent = t.revealed
-    ? `${t.found} of ${t.slots.length} found`
-    : `${t.found} of ${t.slots.length} found · type your guesses on your phone`;
-  $('tl-next').textContent = !t.revealed ? 'Reveal the rest' : isLast ? 'Show scoreboard' : 'Next list';
+  $('tl-status').textContent = t.revealed ? '' : t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
+  $('tl-next').textContent = t.revealed ? (isLast ? 'Show scoreboard' : 'Next list') : r ? 'Next turn' : 'Skip turn';
 
   durationMs = t.durationMs;
-  deadline = t.revealed ? 0 : performance.now() + t.remainingMs;
+  deadline = r || t.revealed ? 0 : performance.now() + t.remainingMs;
 }
 
 $('tl-next').addEventListener('click', () => socket.emit('host:next'));
