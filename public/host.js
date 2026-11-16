@@ -23,12 +23,15 @@ socket.on('state', (state) => {
   const inChallenge = state.phase.startsWith('challenge-');
   $('quote-view').hidden = !inQuote;
   $('challenge-view').hidden = !inChallenge;
+  const inToplist = state.phase.startsWith('toplist');
+  $('toplist-view').hidden = !inToplist;
   $('scoreboard-view').hidden = state.phase !== 'scoreboard';
 
   if (state.phase === 'lobby') renderLobby(state);
   else if (inQuiz) renderQuiz(state);
   else if (inQuote) renderQuote(state);
   else if (inChallenge) renderChallenge(state);
+  else if (inToplist) renderToplist(state);
   else if (state.phase === 'scoreboard') renderScoreboard(state);
 });
 
@@ -81,6 +84,7 @@ function startRound(name) {
 $('start-quiz').addEventListener('click', () => startRound('quiz'));
 $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
+$('start-toplist').addEventListener('click', () => startRound('toplist'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
 
@@ -256,9 +260,53 @@ function voteLine(side) {
 
 $('ch-next').addEventListener('click', () => socket.emit('host:next'));
 
+// ---------- Top list: guess the entries ----------
+
+function renderToplist(state) {
+  const t = state.toplist;
+  const isLast = t.index === t.total - 1;
+
+  $('tl-meta').textContent = t.total > 1 ? `Top list ${t.index + 1} of ${t.total}` : 'Top list';
+  $('tl-title').textContent = t.title;
+
+  $('tl-board').style.setProperty('--rows', Math.ceil(t.slots.length / 5));
+  $('tl-board').replaceChildren(
+    ...t.slots.map((slot) => {
+      const li = document.createElement('li');
+      li.className = 'slot' + (slot.by ? ' found' : slot.name ? ' missed' : '');
+
+      const rank = document.createElement('span');
+      rank.className = 'slot-rank';
+      rank.textContent = slot.rank;
+      li.append(rank);
+
+      if (slot.name) {
+        const name = document.createElement('span');
+        name.className = 'slot-name';
+        name.textContent = slot.name;
+        const side = document.createElement('span');
+        side.className = 'slot-side';
+        side.textContent = slot.by ?? (slot.count === null ? '' : slot.count);
+        li.append(name, side);
+      }
+      return li;
+    })
+  );
+
+  $('tl-status').textContent = t.revealed
+    ? `${t.found} of ${t.slots.length} found`
+    : `${t.found} of ${t.slots.length} found · type your guesses on your phone`;
+  $('tl-next').textContent = !t.revealed ? 'Reveal the rest' : isLast ? 'Show scoreboard' : 'Next list';
+
+  durationMs = t.durationMs;
+  deadline = t.revealed ? 0 : performance.now() + t.remainingMs;
+}
+
+$('tl-next').addEventListener('click', () => socket.emit('host:next'));
+
 // Space / Enter / right arrow also move the round forward.
 document.addEventListener('keydown', (e) => {
-  const playing = ['quiz-view', 'quote-view', 'challenge-view'].some((id) => !$(id).hidden);
+  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view'].some((id) => !$(id).hidden);
   if (!playing || e.target.closest('button')) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();

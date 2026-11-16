@@ -23,6 +23,7 @@
         <button id="start-quiz" type="button">Start quiz</button>
         <button id="start-quotes" type="button">Start quotes</button>
         <button id="start-challenge" type="button">Start challenge</button>
+        <button id="start-toplist" type="button">Start top list</button>
         <button id="reset-scores" class="quiet" type="button">Reset scores</button>
       </div>
       <p id="host-error" class="error" hidden></p>
@@ -85,6 +86,18 @@
     <div class="stage-footer">
       <p id="ch-status" class="muted"></p>
       <button id="ch-next" type="button">Next</button>
+    </div>
+  </main>
+
+  <!-- Top list: guess the entries -->
+  <main id="toplist-view" class="stage toplist-stage" hidden>
+    <p id="tl-meta" class="muted q-meta"></p>
+    <h1 id="tl-title"></h1>
+    <div class="timer"><div class="timer-bar"></div></div>
+    <ol id="tl-board" class="board"></ol>
+    <div class="stage-footer">
+      <p id="tl-status" class="muted"></p>
+      <button id="tl-next" type="button">Next</button>
     </div>
   </main>
 

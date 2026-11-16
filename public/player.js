@@ -2,7 +2,7 @@
 const socket = io();
 const STORAGE_KEY = 'julefrokost.playerId';
 const LETTERS = ['A', 'B', 'C', 'D'];
-const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'reveal', 'scoreboard'];
+const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'reveal', 'scoreboard'];
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $('status');
@@ -72,6 +72,7 @@ socket.on('state', (state) => {
   else if (state.phase === 'quote-reveal') {
     renderReveal(me, state.you.quote.result, state.quote.reveal.answer);
   } else if (state.phase.startsWith('challenge-')) renderChallenge(state, me);
+  else if (state.phase.startsWith('toplist')) renderToplist(state, me);
   else if (state.phase === 'scoreboard') renderScoreboard(state, me);
   else show('lobby');
 });
@@ -180,6 +181,40 @@ function renderChallenge(state, me) {
   show('challenge');
 }
 
+function renderToplist(state, me) {
+  const t = state.toplist;
+  const mine = state.you.toplist;
+  const last = mine.last;
+
+  $('pl-meta').textContent = `${t.found} of ${t.slots.length} found`;
+  $('pl-title').textContent = t.revealed ? "Time's up!" : t.title;
+  $('pl-input').hidden = t.revealed;
+  $('pl-send').hidden = t.revealed;
+
+  let feedback = '';
+  let tone = '';
+  if (t.revealed) {
+    feedback = mine.points ? `+${mine.points}` : '';
+    tone = 'hit';
+  } else if (last?.status === 'hit') {
+    feedback = `${last.text} is #${last.rank}! +${last.points}`;
+    tone = 'hit';
+  } else if (last?.status === 'taken') {
+    feedback = `${last.text}: ${last.by} got there first`;
+  } else if (last?.status === 'yours') {
+    feedback = `You already found ${last.text}`;
+  } else if (last) {
+    feedback = `${last.text} is not on the list`;
+    tone = 'miss';
+  }
+  $('pl-feedback').textContent = feedback;
+  $('pl-feedback').className = `feedback ${tone}`;
+  $('pl-tally').textContent = t.revealed
+    ? `You found ${mine.hits} · Your score: ${me.score}`
+    : `You have found ${mine.hits} · +${mine.points} points`;
+  show('toplist');
+}
+
 function renderReveal(me, result, answerText) {
   shownQuote = -1;
   $('pr-verdict').textContent = !result ? 'Too slow!' : result.correct ? 'Correct!' : 'Wrong!';
@@ -210,6 +245,15 @@ $('quote-view').addEventListener('submit', (e) => {
   if (!text) return;
   socket.emit('player:quote-answer', text);
   if (navigator.vibrate) navigator.vibrate(30);
+});
+
+$('toplist-view').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('pl-input').value.trim();
+  if (!text) return;
+  socket.emit('player:toplist-guess', text);
+  $('pl-input').value = '';
+  $('pl-input').focus(); // keep the keyboard open for the next guess
 });
 
 $('pc-form').addEventListener('submit', (e) => {

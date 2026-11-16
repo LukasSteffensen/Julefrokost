@@ -4,35 +4,13 @@
 
 const fs = require('fs');
 const path = require('path');
+const { normalize, editDistance } = require('./text');
 
 const QUOTES_FILE = path.join(__dirname, '..', 'quotes.json');
 const QUOTE_TIME_MS = 40_000; // typing takes longer than tapping
 const BASE_POINTS = 800;
 const SPEED_POINTS = 200;
 const MAX_ANSWER_LENGTH = 40;
-
-// "Skål!!" and " skal " both become "skal", so case, accents and punctuation don't matter.
-function normalize(text) {
-  return String(text)
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\p{L}\p{N} ]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function editDistance(a, b) {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) {
-      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    prev = row;
-  }
-  return prev[b.length];
-}
 
 // Exact match, or one typo away when the word has 5+ letters.
 function isCorrect(guess, accepted) {

@@ -57,6 +57,16 @@
       <p id="pc-sub" class="muted"></p>
     </section>
 
+    <!-- Top list: keep guessing entries -->
+    <form id="toplist-view" hidden>
+      <p id="pl-meta" class="muted"></p>
+      <h2 id="pl-title"></h2>
+      <input id="pl-input" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your guess" required>
+      <button id="pl-send" type="submit">Guess</button>
+      <p id="pl-feedback" class="feedback"></p>
+      <p id="pl-tally" class="muted"></p>
+    </form>
+
     <!-- Result of the question / quote -->
     <section id="reveal-view" hidden>
       <h1 id="pr-verdict"></h1>

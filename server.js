@@ -15,6 +15,7 @@ const QRCode = require('qrcode');
 const { createQuiz } = require('./rounds/quiz');
 const { createQuotes } = require('./rounds/quotes');
 const { createChallenge } = require('./rounds/challenge');
+const { createToplist } = require('./rounds/toplist');
 
 const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
@@ -38,6 +39,7 @@ app.get('/host', (req, res) => res.sendFile('host.html', { root: PUBLIC_DIR }));
 const game = {
   // 'lobby' | 'scoreboard' | quiz: 'question', 'reveal' | quotes: 'quote', 'quote-reveal'
   // | challenge: 'challenge-write', 'challenge-vote', 'challenge-result'
+  // | toplist: 'toplist', 'toplist-reveal'
   phase: 'lobby',
   players: new Map(), // playerId -> { id, name, score, connected, socketId }
 };
@@ -46,7 +48,8 @@ const game = {
 const quiz = createQuiz(game, sendState);
 const quotes = createQuotes(game, sendState);
 const challenge = createChallenge(game, sendState);
-const rounds = { quiz, quotes, challenge };
+const toplist = createToplist(game, sendState);
+const rounds = { quiz, quotes, challenge, toplist };
 
 function publicState() {
   return {
@@ -60,6 +63,7 @@ function publicState() {
     quiz: quiz.publicState(),
     quote: quotes.publicState(),
     challenge: challenge.publicState(),
+    toplist: toplist.publicState(),
   };
 }
 
@@ -73,6 +77,7 @@ function sendState() {
       ...quiz.playerState(p.id),
       quote: quotes.playerState(p.id),
       challenge: challenge.playerState(p.id),
+      toplist: toplist.playerState(p.id),
     };
     io.to(p.socketId).emit('state', { ...state, you });
   }
@@ -203,6 +208,11 @@ io.on('connection', (socket) => {
   socket.on('player:challenge-vote', (side) => {
     const id = socket.data.playerId;
     if (id && game.players.has(id)) challenge.vote(id, side);
+  });
+
+  socket.on('player:toplist-guess', (text) => {
+    const id = socket.data.playerId;
+    if (id && game.players.has(id)) toplist.guess(id, text);
   });
 
   // Test button: proves the phone -> server -> shared screen round trip.
