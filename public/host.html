@@ -91,15 +91,38 @@
 
   <!-- Top list: guess the entries -->
   <main id="toplist-view" class="stage toplist-stage" hidden>
-    <p id="tl-meta" class="muted q-meta"></p>
-    <h1 id="tl-title"></h1>
-    <p id="tl-result" class="tl-result"></p>
-    <div class="timer"><div class="timer-bar"></div></div>
-    <ul id="tl-sides" class="sides"></ul>
-    <ol id="tl-board" class="board"></ol>
+    <!-- Before each list: what the game is -->
+    <section id="tl-intro" class="tl-intro" hidden>
+      <p id="tl-intro-kicker" class="kicker"></p>
+      <h1 id="tl-intro-title"></h1>
+      <p id="tl-intro-sub" class="muted tl-intro-sub"></p>
+      <ol id="tl-rules" class="rules"></ol>
+    </section>
+
+    <!-- Right after the teams are made: who is with whom -->
+    <section id="tl-teams" class="tl-teams" hidden>
+      <p class="kicker">Find your team</p>
+      <h1>These are the teams</h1>
+      <ul id="tl-team-cards" class="team-cards"></ul>
+    </section>
+
+    <!-- Playing: what to do on the left, the list on the right -->
+    <section id="tl-play" class="tl-play" hidden>
+      <div class="tl-info">
+        <p id="tl-meta" class="muted q-meta"></p>
+        <p id="tl-goal" class="goal"></p>
+        <h1 id="tl-title"></h1>
+        <p id="tl-result" class="tl-result"></p>
+        <div class="timer"><div class="timer-bar"></div></div>
+        <ul id="tl-sides" class="sides"></ul>
+        <p id="tl-status" class="muted tl-status"></p>
+      </div>
+      <ol id="tl-board" class="board"></ol>
+    </section>
+
     <div class="stage-footer">
-      <p id="tl-status" class="muted"></p>
-      <button id="tl-next" type="button">Next</button>
+      <span></span>
+      <button id="tl-next" type="button">Continue</button>
     </div>
   </main>
 

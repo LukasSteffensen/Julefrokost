@@ -190,7 +190,10 @@ function renderToplist(state, me) {
   const r = t.result;
   const fb = mine.feedback;
   const speed = t.mode === 'speed';
-  const myTurn = !t.revealed && (speed || (!r && t.turnIds.includes(me.id)));
+  const intro = state.phase === 'toplist-intro';
+  const teamScreen = state.phase === 'toplist-teams';
+  const waiting = intro || teamScreen;
+  const myTurn = !waiting && !t.revealed && (speed || (!r && t.turnIds.includes(me.id)));
   const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
   speedList = speed;
 
@@ -205,12 +208,20 @@ function renderToplist(state, me) {
   $('pl-input').hidden = !myTurn;
   $('pl-send').hidden = !myTurn;
   $('pl-send').textContent = speed ? 'Guess' : 'Lock in';
-  $('pl-points').hidden = !(r || t.revealed);
+  $('pl-points').hidden = !(r || t.revealed) || waiting;
 
   let title = '';
   let sub = '';
   let points = '';
-  if (t.revealed) {
+  if (intro) {
+    title = t.title;
+    sub = speed
+      ? 'Speed round: look at the big screen for the rules. You will type your guesses here.'
+      : 'Look at the big screen for the rules. You will type your guesses here when it is your turn.';
+  } else if (teamScreen) {
+    title = `You are on team ${mine.team}`;
+    sub = mine.teammates.length ? `Together with ${mine.teammates.join(' and ')}. Go and find them!` : 'You are on your own this time!';
+  } else if (t.revealed) {
     title = speed ? "Time's up!" : 'That was the whole list!';
     points = `+${mine.gained}`;
     sub = speed ? `You found ${mine.hits} · Your score: ${me.score}` : `Your score: ${me.score}`;
@@ -236,6 +247,11 @@ function renderToplist(state, me) {
   } else {
     title = `${t.turnBy} is guessing…`;
     sub = `They are aiming for the ${end.toLowerCase()} of the list`;
+  }
+  if ($('pl-title').textContent !== title) {
+    $('pl-title').classList.remove('swap');
+    void $('pl-title').offsetWidth;
+    $('pl-title').classList.add('swap');
   }
   $('pl-title').textContent = title;
   $('pl-points').textContent = points;

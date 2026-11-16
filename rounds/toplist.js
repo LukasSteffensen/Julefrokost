@@ -9,9 +9,12 @@
 //            the list at all gives nothing.
 //   "turns"  Like "teams", but every player is on their own.
 //
-// Phases it drives, per list:
-//   speed:        'toplist-speed' -> 'toplist-reveal'
-//   teams/turns:  'toplist-turn' <-> 'toplist-result' (one pair per guess) -> 'toplist-reveal'
+// Phases it drives, per list. The host moves on from every screen marked *.
+//   'toplist-intro'*   the rules of this list
+//   'toplist-teams'*   who is on which team (only right after the teams are made)
+//   speed:        'toplist-speed'
+//   teams/turns:  'toplist-turn' <-> 'toplist-result' (one pair per guess)
+//   'toplist-reveal'*  the whole list
 // and after the last list: 'scoreboard'
 
 const fs = require('fs');
@@ -126,6 +129,8 @@ function createToplist(game, sendState) {
   let gained = new Map(); // playerId -> points on this list
   let feedback = new Map(); // playerId -> what happened to their latest guess (private)
   let hits = new Map(); // playerId -> entries found on this list (speed)
+  let sidePoints = new Map(); // side -> points on this list (turn-based)
+  let latestRank = null; // the entry found most recently: the shared screen scrolls to it
   let result = null;
   let startedAt = 0;
   let timer = null;
@@ -156,18 +161,21 @@ function createToplist(game, sendState) {
     gained = new Map();
     feedback = new Map();
     hits = new Map();
+    sidePoints = new Map();
+    latestRank = null;
     result = null;
     turns = [];
     turnIndex = -1;
-    if (index >= lists.length) {
-      game.phase = 'scoreboard';
-      sendState();
-      return;
-    }
+    sides = [];
+    // Every list opens with its rules; the host presses continue to begin.
+    game.phase = index >= lists.length ? 'scoreboard' : 'toplist-intro';
+    sendState();
+  }
 
+  function beginList() {
     const { mode } = current();
+    let freshTeams = false;
     if (mode === 'speed') {
-      sides = [];
       game.phase = 'toplist-speed';
       startedAt = Date.now();
       timer = setTimeout(reveal, SPEED_TIME_MS);
@@ -177,6 +185,7 @@ function createToplist(game, sendState) {
 
     if (mode === 'teams') {
       // Anyone who joined after the teams were made is put on the smallest team.
+      freshTeams = !teams;
       teams ??= makeTeams(connected());
       for (const p of connected()) {
         if (teams.some((t) => t.memberIds.includes(p.id))) continue;
@@ -191,10 +200,18 @@ function createToplist(game, sendState) {
     const order = shuffle(sides);
     for (let i = 0; i < GUESSES_PER_HALF; i++) turns.push(...order.map((side) => ({ side, stage: 'top' })));
     for (let i = 0; i < GUESSES_PER_HALF; i++) turns.push(...[...order].reverse().map((side) => ({ side, stage: 'bottom' })));
-    nextTurn();
+    if (freshTeams) {
+      // Give everyone a moment to find their team before the first turn.
+      game.phase = 'toplist-teams';
+      sendState();
+    } else {
+      nextTurn();
+    }
   }
 
-  function award(side, points) {
+  function award(side, points, rank) {
+    latestRank = rank;
+    sidePoints.set(side, (sidePoints.get(side) ?? 0) + points);
     for (const id of side.memberIds) {
       const player = game.players.get(id);
       if (!player) continue;
@@ -219,7 +236,7 @@ function createToplist(game, sendState) {
       const points = SPEED_BASE_POINTS + SPEED_POINTS_PER_RANK * entry.rank;
       const side = { name: null, memberIds: [playerId] };
       claims.set(entry.rank, side);
-      award(side, points);
+      award(side, points, entry.rank);
       hits.set(playerId, (hits.get(playerId) ?? 0) + 1);
       feedback.set(playerId, { status: 'hit', text: entry.name, rank: entry.rank, points });
     } else if (matches.length) {
@@ -246,6 +263,7 @@ function createToplist(game, sendState) {
 
   // ----- Turns -----
 
+  // During the intro and the team screen no turn has started yet.
   function nextTurn() {
     clearTimeout(timer);
     result = null;
@@ -289,7 +307,7 @@ function createToplist(game, sendState) {
     const points = entry ? pointsFor(entry.rank, stage) : 0;
     if (entry) {
       claims.set(entry.rank, side);
-      award(side, points);
+      award(side, points, entry.rank);
     }
     result = {
       by: sideLabel(side),
@@ -305,7 +323,9 @@ function createToplist(game, sendState) {
   }
 
   function next() {
-    if (game.phase === 'toplist-speed') reveal();
+    if (game.phase === 'toplist-intro') beginList();
+    else if (game.phase === 'toplist-teams') nextTurn();
+    else if (game.phase === 'toplist-speed') reveal();
     else if (game.phase === 'toplist-turn') finishTurn(null, null);
     else if (game.phase === 'toplist-result') nextTurn();
     else if (game.phase === 'toplist-reveal') nextList();
@@ -332,12 +352,27 @@ function createToplist(game, sendState) {
       mode: list.mode,
       revealed,
       found: claims.size,
+      latestRank,
+      entryCount: list.entries.length,
+      rules: {
+        speedSeconds: SPEED_TIME_MS / 1000,
+        turnSeconds: TURN_TIME_MS / 1000,
+        guessesPerHalf: GUESSES_PER_HALF,
+        teamSize: TEAM_SIZE,
+        maxPoints: MAX_POINTS,
+      },
       turnNumber: turnIndex + 1,
       turnCount: turns.length,
       stage: t?.stage ?? null,
       turnBy: t ? sideLabel(t.side) : null,
       turnIds: t ? t.side.memberIds : [],
-      sides: sides.map((side) => ({ label: sideLabel(side), members: memberNames(side), active: t?.side === side })),
+      sides: sides.map((side) => ({
+        label: sideLabel(side),
+        members: memberNames(side),
+        memberIds: side.memberIds,
+        points: sidePoints.get(side) ?? 0,
+        active: t?.side === side,
+      })),
       result,
       durationMs,
       remainingMs: running ? Math.max(0, durationMs - (Date.now() - startedAt)) : 0,

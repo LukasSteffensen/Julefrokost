@@ -39,7 +39,7 @@ app.get('/host', (req, res) => res.sendFile('host.html', { root: PUBLIC_DIR }));
 const game = {
   // 'lobby' | 'scoreboard' | quiz: 'question', 'reveal' | quotes: 'quote', 'quote-reveal'
   // | challenge: 'challenge-write', 'challenge-vote', 'challenge-result'
-  // | toplist: 'toplist-speed', 'toplist-turn', 'toplist-result', 'toplist-reveal'
+  // | toplist: 'toplist-intro', 'toplist-teams', 'toplist-speed', 'toplist-turn', 'toplist-result', 'toplist-reveal'
   phase: 'lobby',
   players: new Map(), // playerId -> { id, name, score, connected, socketId }
 };

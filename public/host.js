@@ -262,30 +262,131 @@ $('ch-next').addEventListener('click', () => socket.emit('host:next'));
 
 // ---------- Top list: guess the entries ----------
 
+let tlBoardKey = ''; // which list the rows on screen belong to
+let tlScrollKey = ''; // list + half: when it changes, the list jumps to its start (or end)
+let tlLatest = null; // the entry the list last scrolled to
+let tlHeadline = '';
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
 function renderToplist(state) {
+  const t = state.toplist;
+  const intro = state.phase === 'toplist-intro';
+  const teamScreen = state.phase === 'toplist-teams';
+  const isLast = t.index === t.total - 1;
+
+  $('tl-intro').hidden = !intro;
+  $('tl-teams').hidden = !teamScreen;
+  $('tl-play').hidden = intro || teamScreen;
+
+  if (intro) renderToplistIntro(t);
+  else if (teamScreen) renderToplistTeams(t);
+  else renderToplistPlay(state);
+
+  const r = t.result;
+  $('tl-next').textContent = intro
+    ? t.mode === 'speed' ? 'Start the clock' : 'Continue'
+    : teamScreen ? 'Start playing'
+    : t.revealed ? (isLast ? 'Show scoreboard' : 'Next category')
+    : t.mode === 'speed' ? 'Reveal the rest' : r ? 'Next turn' : 'Skip turn';
+}
+
+// The rules, one step at a time, so nobody has to read them off a busy screen later.
+function renderToplistIntro(t) {
+  const n = t.entryCount;
+  const { rules } = t;
+  const alone = t.mode === 'turns';
+  let kicker = '';
+  let steps = [];
+  if (t.mode === 'speed') {
+    kicker = 'Speed round · everyone for themselves';
+    steps = [
+      ['⏱️', `${rules.speedSeconds / 60} minutes on the clock`, `A list of ${n} is hidden on this screen. Find as much of it as you can.`],
+      ['📱', 'Type guesses on your phone', 'As many as you like. A wrong guess costs nothing.'],
+      ['⚡', 'First to type it gets it', 'Each answer can only be claimed once, so be quick.'],
+      ['⭐', 'Rare answers pay more', 'The further down the list an answer is, the more points it gives.'],
+    ];
+  } else {
+    kicker = alone ? 'Turn-based round · everyone for themselves' : `Team round · teams of ${rules.teamSize}`;
+    const who = alone ? 'Each player' : 'Each team';
+    steps = [
+      ['📜', `A list of ${n} is hidden on this screen`, alone ? 'You take turns guessing what is on it.' : 'The teams take turns guessing what is on it. Talk it over, then one of you types the answer.'],
+      ['🔝', 'First half: aim for the TOP', `${who} gets ${rules.guessesPerHalf} guesses. The closer to #1, the more points (up to ${rules.maxPoints}).`],
+      ['🔻', 'Second half: aim for the BOTTOM', `${who} gets ${rules.guessesPerHalf} more. Now the closer to #${n}, the more points.`],
+      ['❌', 'Not on the list? No points', `You have ${rules.turnSeconds} seconds per guess. Answers already on the board can't be used again.`],
+    ];
+  }
+  $('tl-intro-kicker').textContent = `Category ${t.index + 1} of ${t.total} · ${kicker}`;
+  $('tl-intro-title').textContent = t.title;
+  $('tl-intro-sub').textContent = t.prompt;
+
+  const key = `intro/${t.index}`;
+  if (tlBoardKey === key) return; // already on screen: don't restart the animation
+  tlBoardKey = key;
+  $('tl-rules').replaceChildren(
+    ...steps.map(([icon, head, body], i) => {
+      const li = el('li', 'rule');
+      li.style.setProperty('--i', i);
+      const text = el('div');
+      text.append(el('h2', '', head), el('p', 'muted', body));
+      li.append(el('span', 'rule-icon', icon), text);
+      return li;
+    })
+  );
+}
+
+function renderToplistTeams(t) {
+  const key = `teams/${t.index}`;
+  if (tlBoardKey === key) return;
+  tlBoardKey = key;
+  $('tl-team-cards').replaceChildren(
+    ...t.sides.map((side, i) => {
+      const li = el('li', `team-card team-${i % 6}`);
+      li.style.setProperty('--i', i);
+      const members = el('ul');
+      members.append(...side.members.map((name) => el('li', '', name)));
+      li.append(el('h2', '', side.label), members);
+      return li;
+    })
+  );
+}
+
+function renderToplistPlay(state) {
   const t = state.toplist;
   const r = t.result;
   const speed = t.mode === 'speed';
-  const isLast = t.index === t.total - 1;
-  const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
+  const top = t.stage === 'top';
   const running = !t.revealed && !r;
 
-  let progress = 'The whole list';
-  if (!t.revealed && speed) progress = 'Speed round';
-  else if (!t.revealed) progress = `${t.stage === 'top' ? 'First half: the top' : 'Second half: the bottom'} · Turn ${t.turnNumber} of ${t.turnCount}`;
-  $('tl-meta').textContent = `${t.title} · ${progress}`;
+  $('tl-meta').textContent = `Category ${t.index + 1} of ${t.total} · ${t.title}`;
+
+  let goal = '';
+  let goalClass = 'goal';
+  if (t.revealed) goal = 'The whole list';
+  else if (speed) goal = 'Speed round';
+  else {
+    goal = top ? '🔝 First half: aim for the TOP' : `🔻 Second half: aim for the BOTTOM`;
+    goalClass += top ? ' top' : ' bottom';
+  }
+  $('tl-goal').textContent = goal;
+  $('tl-goal').className = goalClass;
 
   let headline = '';
   let detail = '';
   if (t.revealed) {
     headline = 'Here is the whole list';
-    detail = speed ? `${t.found} of ${t.slots.length} found` : '';
+    detail = `${t.found} of ${t.slots.length} found`;
   } else if (speed) {
     headline = 'Type as many as you can on your phone!';
     detail = t.prompt;
   } else if (!r) {
-    headline = `${t.turnBy}: name something near the ${end}`;
-    detail = t.prompt;
+    headline = `${t.turnBy}, it's your turn`;
+    detail = top ? 'Name something you think is near #1' : `Name something you think is near #${t.slots.length}`;
   } else if (r.timedOut) {
     headline = `${r.by} ran out of time`;
   } else if (r.rank === null) {
@@ -293,62 +394,103 @@ function renderToplist(state) {
     detail = `Nothing for ${r.by}`;
   } else {
     headline = `${r.text} is #${r.rank}`;
-    detail = `+${r.points} for ${r.by} · aiming for the ${r.stage === 'top' ? 'top' : 'bottom'}`;
+    detail = `+${r.points} for ${r.by}`;
   }
   $('tl-title').textContent = headline;
   $('tl-result').textContent = detail;
   $('tl-result').className = 'tl-result' + (r ? (r.points ? ' hit' : ' miss') : '');
+  if (headline !== tlHeadline) {
+    tlHeadline = headline;
+    restartAnimation($('tl-title'), r && !r.points ? 'shake' : 'swap');
+  }
 
-  // Who takes the turns (and, in team mode, with whom). The side whose turn it is lights up.
-  $('tl-sides').hidden = t.sides.length === 0;
+  // Who takes the turns, with whom, and how they are doing on this list.
+  // A speed list has no turns: show who has found the most so far instead.
+  const sides = speed ? speedLeaders(t) : t.sides;
+  $('tl-sides').hidden = sides.length === 0;
   $('tl-sides').replaceChildren(
-    ...t.sides.map((side) => {
-      const li = document.createElement('li');
-      li.className = side.active ? 'active' : '';
-      const label = document.createElement('b');
-      label.textContent = side.label;
-      li.append(label);
-      if (t.mode === 'teams') li.append(` ${side.members.join(', ')}`);
+    ...sides.map((side, i) => {
+      const li = el('li', `side team-${i % 6}` + (side.active ? ' active' : ''));
+      const head = el('div', 'side-head');
+      head.append(el('b', '', side.label), el('span', 'side-points', side.points));
+      li.append(head);
+      if (t.mode === 'teams') li.append(el('p', '', side.members.join(' · ')));
+      if (speed) li.classList.add('leader');
+      if (side.active) li.append(el('span', 'side-turn', r ? 'just played' : 'guessing now'));
       return li;
     })
   );
 
-  const rows = t.slots.length <= 100 ? 20 : 25;
-  $('tl-board').style.setProperty('--rows', rows);
-  $('tl-board').replaceChildren(
-    ...t.slots.map((slot) => {
-      const li = document.createElement('li');
-      li.className = 'slot' + (slot.by ? ' found' : slot.name ? ' missed' : '');
-      if (r && r.rank === slot.rank) li.classList.add('latest');
+  $('tl-status').textContent = t.revealed
+    ? 'Scroll the list to see what was missed'
+    : speed
+      ? `${t.found} of ${t.slots.length} found · first to type it gets it`
+      : `Turn ${t.turnNumber} of ${t.turnCount}`;
 
-      const rank = document.createElement('span');
-      rank.className = 'slot-rank';
-      rank.textContent = slot.rank;
-      li.append(rank);
-
-      if (slot.name) {
-        const name = document.createElement('span');
-        name.className = 'slot-name';
-        name.textContent = slot.name;
-        const side = document.createElement('span');
-        side.className = 'slot-side';
-        side.textContent = slot.by ?? '';
-        li.append(name, side);
-      }
-      return li;
-    })
-  );
-
-  let status = '';
-  if (!t.revealed && speed) status = `${t.found} of ${t.slots.length} found · first to type it gets it`;
-  else if (!t.revealed) status = t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
-  $('tl-status').textContent = status;
-  $('tl-next').textContent = t.revealed
-    ? isLast ? 'Show scoreboard' : 'Next list'
-    : speed ? 'Reveal the rest' : r ? 'Next turn' : 'Skip turn';
+  renderToplistBoard(t);
 
   durationMs = t.durationMs;
   deadline = running ? performance.now() + t.remainingMs : 0;
+}
+
+function speedLeaders(t) {
+  const found = new Map();
+  for (const slot of t.slots) if (slot.by) found.set(slot.by, (found.get(slot.by) ?? 0) + 1);
+  return [...found]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([label, count]) => ({ label, points: `${count} found`, members: [], active: false }));
+}
+
+// One long scrollable list. Rows are made once per list and then updated in place,
+// so the scroll position survives and a row can animate when it is found.
+function renderToplistBoard(t) {
+  const board = $('tl-board');
+  const key = `board/${t.index}/${t.slots.length}`;
+  if (tlBoardKey !== key) {
+    tlBoardKey = key;
+    tlScrollKey = '';
+    tlLatest = null;
+    board.replaceChildren(
+      ...t.slots.map((slot) => {
+        const li = el('li', 'slot');
+        li.append(el('span', 'slot-rank', slot.rank), el('span', 'slot-name'), el('span', 'slot-side'));
+        return li;
+      })
+    );
+  }
+
+  t.slots.forEach((slot, i) => {
+    const li = board.children[i];
+    const wasFound = li.classList.contains('found');
+    li.className = 'slot' + (slot.by ? ' found' : slot.name ? ' missed' : '');
+    if (slot.rank === t.latestRank && !t.revealed) li.classList.add('latest');
+    if (slot.by && !wasFound) li.classList.add('pop');
+    li.children[1].textContent = slot.name ?? '';
+    li.children[2].textContent = slot.by ?? (t.revealed && slot.count !== null ? slot.count : '');
+  });
+
+  // A new half (or a new list) starts where the action is: the top, or the very end.
+  const scrollKey = `${t.index}/${t.revealed ? 'reveal' : t.stage ?? 'speed'}`;
+  if (scrollKey !== tlScrollKey) {
+    tlScrollKey = scrollKey;
+    const toEnd = t.stage === 'bottom' && !t.revealed;
+    board.scrollTo({ top: toEnd ? board.scrollHeight : 0, behavior: 'smooth' });
+  }
+  // Every new correct answer pulls the list to that row.
+  if (t.latestRank !== tlLatest) {
+    tlLatest = t.latestRank;
+    if (t.latestRank !== null && !t.revealed) {
+      const row = board.children[t.latestRank - 1];
+      board.scrollTo({ top: row.offsetTop - board.clientHeight / 2 + row.offsetHeight / 2, behavior: 'smooth' });
+    }
+  }
+}
+
+function restartAnimation(node, name) {
+  node.classList.remove('swap', 'shake');
+  void node.offsetWidth;
+  node.classList.add(name);
 }
 
 $('tl-next').addEventListener('click', () => socket.emit('host:next'));
