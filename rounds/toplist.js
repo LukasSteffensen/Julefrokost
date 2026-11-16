@@ -24,8 +24,8 @@ const MAX_GUESS_LENGTH = 60;
 
 // Speed lists
 const SPEED_TIME_MS = 120_000;
-const SPEED_BASE_POINTS = 50;
-const SPEED_POINTS_PER_RANK = 1; // further down the list = harder to think of = worth more
+const SPEED_BASE_POINTS = 150;
+const SPEED_POINTS_PER_RANK = 3; // further down the list = harder to think of = worth more
 
 // Turn-based lists
 const TEAM_SIZE = 3;
