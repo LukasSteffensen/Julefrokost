@@ -53,7 +53,7 @@ function createQuotes(game, sendState) {
   // Re-reads the file on every start, so you can edit quotes without restarting.
   function start() {
     quotes = loadQuotes();
-    if (quotes.length === 0) throw new Error('No quotes with a [blank] found in quotes.json');
+    if (quotes.length === 0) throw new Error('Ingen citater med et [hul] fundet i quotes.json');
     index = -1;
     nextQuote();
   }

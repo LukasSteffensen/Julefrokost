@@ -1,30 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="da">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Julefrokost Game – Screen</title>
+  <title>Julefrokostspillet – Skærm</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <!-- Lobby -->
   <main id="lobby-view" class="host">
     <aside class="join-card">
-      <p class="muted">Scan to join</p>
-      <img id="qr" alt="QR code to join the game">
+      <p class="muted">Scan for at være med</p>
+      <img id="qr" alt="QR-kode til at være med i spillet">
       <p id="join-url" class="join-url"></p>
     </aside>
 
     <section>
-      <h1>Julefrokost Game</h1>
-      <h2 id="count" class="muted">Waiting for players…</h2>
+      <h1>Julefrokostspillet</h1>
+      <h2 id="count" class="muted">Venter på spillere…</h2>
       <ul id="players" class="players"></ul>
       <div class="host-actions">
         <button id="start-quiz" type="button">Start quiz</button>
-        <button id="start-quotes" type="button">Start quotes</button>
-        <button id="start-challenge" type="button">Start challenge</button>
-        <button id="start-toplist" type="button">Start top list</button>
-        <button id="reset-scores" class="quiet" type="button">Reset scores</button>
+        <button id="start-quotes" type="button">Start citater</button>
+        <button id="start-challenge" type="button">Start dyst</button>
+        <button id="start-toplist" type="button">Start toplister</button>
+        <button id="reset-scores" class="quiet" type="button">Nulstil point</button>
       </div>
       <p id="host-error" class="error" hidden></p>
     </section>
@@ -38,7 +38,7 @@
     <ol id="q-options" class="options"></ol>
     <div class="stage-footer">
       <p id="q-status" class="muted"></p>
-      <button id="next" type="button">Next</button>
+      <button id="next" type="button">Næste</button>
     </div>
   </main>
 
@@ -52,7 +52,7 @@
     <div class="timer"><div class="timer-bar"></div></div>
     <div id="qt-reveal" class="quote-reveal" hidden>
       <div id="qt-featured" class="featured" hidden>
-        <p class="muted"><span id="qt-featured-name"></span> thought it was…</p>
+        <p class="muted"><span id="qt-featured-name"></span> troede, det var…</p>
         <p id="qt-featured-text" class="featured-text"></p>
       </div>
       <ul id="qt-wrong" class="guesses"></ul>
@@ -60,7 +60,7 @@
     </div>
     <div class="stage-footer">
       <p id="qt-status" class="muted"></p>
-      <button id="qt-next" type="button">Next</button>
+      <button id="qt-next" type="button">Næste</button>
     </div>
   </main>
 
@@ -76,7 +76,7 @@
         <p id="ch-a-text" class="duel-text"></p>
         <p id="ch-a-votes" class="duel-votes"></p>
       </section>
-      <p class="vs">VS</p>
+      <p class="vs">MOD</p>
       <section id="ch-b" class="duel-card">
         <p id="ch-b-label" class="muted"></p>
         <p id="ch-b-text" class="duel-text"></p>
@@ -85,7 +85,7 @@
     </div>
     <div class="stage-footer">
       <p id="ch-status" class="muted"></p>
-      <button id="ch-next" type="button">Next</button>
+      <button id="ch-next" type="button">Næste</button>
     </div>
   </main>
 
@@ -101,8 +101,8 @@
 
     <!-- Right after the teams are made: who is with whom -->
     <section id="tl-teams" class="tl-teams" hidden>
-      <p class="kicker">Find your team</p>
-      <h1>These are the teams</h1>
+      <p class="kicker">Find dit hold</p>
+      <h1>Her er holdene</h1>
       <ul id="tl-team-cards" class="team-cards"></ul>
     </section>
 
@@ -122,17 +122,17 @@
 
     <div class="stage-footer">
       <span></span>
-      <button id="tl-next" type="button">Continue</button>
+      <button id="tl-next" type="button">Fortsæt</button>
     </div>
   </main>
 
   <!-- Scoreboard -->
   <main id="scoreboard-view" class="stage" hidden>
-    <h1>Scoreboard</h1>
+    <h1>Stillingen</h1>
     <ol id="scores" class="scores"></ol>
     <div class="stage-footer">
       <span></span>
-      <button id="to-lobby" type="button">Back to lobby</button>
+      <button id="to-lobby" type="button">Tilbage til lobbyen</button>
     </div>
   </main>
 

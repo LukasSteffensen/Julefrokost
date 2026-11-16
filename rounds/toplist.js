@@ -115,7 +115,7 @@ function makeTeams(players) {
   for (let i = 0; i < ids.length; i += size) groups.push(ids.slice(i, i + size));
   if (groups.length > 1 && groups.at(-1).length === 1) groups.at(-2).push(...groups.pop());
   const names = shuffle(TEAM_NAMES);
-  return groups.map((memberIds, i) => ({ name: names[i] ?? `Team ${i + 1}`, memberIds }));
+  return groups.map((memberIds, i) => ({ name: names[i] ?? `Hold ${i + 1}`, memberIds }));
 }
 
 function createToplist(game, sendState) {
@@ -140,14 +140,14 @@ function createToplist(game, sendState) {
   const turn = () => turns[turnIndex];
   const connected = () => [...game.players.values()].filter((p) => p.connected);
   const memberNames = (side) => side.memberIds.map((id) => game.players.get(id)?.name).filter(Boolean);
-  const sideLabel = (side) => side.name ?? memberNames(side)[0] ?? 'Someone who left';
+  const sideLabel = (side) => side.name ?? memberNames(side)[0] ?? 'En, der er gået';
   const canPlay = (side) => side.memberIds.some((id) => game.players.get(id)?.connected);
 
   // Re-reads the file on every start, so you can edit lists without restarting.
   function start() {
     const loaded = loadLists();
-    if (loaded.length === 0) throw new Error('No lists with entries found in toplists.json');
-    if (connected().length === 0) throw new Error('Nobody has joined yet');
+    if (loaded.length === 0) throw new Error('Ingen lister med svar fundet i toplists.json');
+    if (connected().length === 0) throw new Error('Ingen spillere er med endnu');
     lists = loaded;
     teams = null;
     index = -1;

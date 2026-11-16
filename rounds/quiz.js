@@ -37,7 +37,7 @@ function createQuiz(game, sendState) {
   // Re-reads the file on every start, so you can edit questions without restarting.
   function start() {
     questions = loadQuestions();
-    if (questions.length === 0) throw new Error('No valid questions found in questions.json');
+    if (questions.length === 0) throw new Error('Ingen gyldige spørgsmål fundet i questions.json');
     index = -1;
     nextQuestion();
   }

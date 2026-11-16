@@ -54,9 +54,9 @@ function createChallenge(game, sendState) {
 
   function start() {
     const categories = loadCategories();
-    if (categories.length === 0) throw new Error('No categories found in challenge.json');
+    if (categories.length === 0) throw new Error('Ingen kategorier fundet i challenge.json');
     const players = connectedPlayers();
-    if (players.length < MIN_PLAYERS) throw new Error(`The challenge round needs at least ${MIN_PLAYERS} players`);
+    if (players.length < MIN_PLAYERS) throw new Error(`Dysten kræver mindst ${MIN_PLAYERS} spillere`);
 
     let unused = categories.filter((c) => !usedCategories.has(c));
     if (unused.length === 0) {

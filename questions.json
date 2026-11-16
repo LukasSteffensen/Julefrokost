@@ -1,44 +1,77 @@
 [
   {
-    "category": "Our year",
-    "question": "EXAMPLE – replace me: Who fell asleep first on the summer house trip?",
-    "options": ["Friend 1", "Friend 2", "Friend 3", "Friend 4"],
+    "category": "Vores år",
+    "question": "EKSEMPEL – udskift mig: Hvem faldt først i søvn på sommerhusturen?",
+    "options": [
+      "Ven 1",
+      "Ven 2",
+      "Ven 3",
+      "Ven 4"
+    ],
     "answer": 0
   },
   {
-    "category": "Our year",
-    "question": "EXAMPLE – replace me: Which city did we visit in the spring?",
-    "options": ["Berlin", "Aarhus", "Prague", "Malmö"],
+    "category": "Vores år",
+    "question": "EKSEMPEL – udskift mig: Hvilken by besøgte vi i foråret?",
+    "options": [
+      "Berlin",
+      "Aarhus",
+      "Prag",
+      "Malmø"
+    ],
     "answer": 2
   },
   {
-    "category": "Our year",
-    "question": "EXAMPLE – replace me: True or false: someone in this room got a new job this year.",
-    "options": ["True", "False"],
+    "category": "Vores år",
+    "question": "EKSEMPEL – udskift mig: Sandt eller falsk: nogen i dette rum fik nyt job i år.",
+    "options": [
+      "Sandt",
+      "Falsk"
+    ],
     "answer": 0
   },
   {
-    "category": "The world 2026",
-    "question": "Which country hosted the 2026 Winter Olympics?",
-    "options": ["France", "Italy", "Switzerland", "Austria"],
+    "category": "Verden 2026",
+    "question": "Hvilket land var vært for vinter-OL i 2026?",
+    "options": [
+      "Frankrig",
+      "Italien",
+      "Schweiz",
+      "Østrig"
+    ],
     "answer": 1
   },
   {
-    "category": "The world 2026",
-    "question": "How many countries shared the hosting of the 2026 men's football World Cup?",
-    "options": ["One", "Two", "Three", "Four"],
+    "category": "Verden 2026",
+    "question": "Hvor mange lande delte værtskabet for herrernes fodbold-VM i 2026?",
+    "options": [
+      "Et",
+      "To",
+      "Tre",
+      "Fire"
+    ],
     "answer": 2
   },
   {
-    "category": "The world 2026",
-    "question": "How many teams played in the 2026 men's football World Cup, the biggest ever?",
-    "options": ["32", "40", "48", "64"],
+    "category": "Verden 2026",
+    "question": "Hvor mange hold spillede med ved herrernes fodbold-VM i 2026, det største nogensinde?",
+    "options": [
+      "32",
+      "40",
+      "48",
+      "64"
+    ],
     "answer": 2
   },
   {
-    "category": "Denmark 2026",
-    "question": "2026 was the first full year in which PostNord no longer delivered what in Denmark?",
-    "options": ["Parcels", "Letters", "Newspapers", "Christmas cards only"],
+    "category": "Danmark 2026",
+    "question": "2026 var det første hele år, hvor PostNord ikke længere omdelte hvad i Danmark?",
+    "options": [
+      "Pakker",
+      "Breve",
+      "Aviser",
+      "Kun julekort"
+    ],
     "answer": 1
   }
 ]

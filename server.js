@@ -243,11 +243,11 @@ io.on('connection', (socket) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('');
-  console.log(`Shared screen:  http://localhost:${PORT}/host`);
+  console.log(`Fælles skærm:  http://localhost:${PORT}/host`);
   if (PUBLIC_URL) {
-    console.log(`Phones join at: ${PUBLIC_URL}`);
+    console.log(`Telefoner:     ${PUBLIC_URL}`);
   } else {
-    for (const ip of lanAddresses()) console.log(`Phones join at: http://${ip}:${PORT}`);
+    for (const ip of lanAddresses()) console.log(`Telefoner:     http://${ip}:${PORT}`);
   }
   console.log('');
 });

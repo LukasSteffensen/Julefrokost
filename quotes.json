@@ -1,15 +1,18 @@
 [
   {
-    "quote": "EXAMPLE – replace me: I could easily eat a whole [flæskesteg] by myself.",
-    "by": "Friend 1"
+    "quote": "EKSEMPEL – udskift mig: Jeg kunne sagtens spise en hel [flæskesteg] selv.",
+    "by": "Ven 1"
   },
   {
-    "quote": "EXAMPLE – replace me: It's not a hangover, it's a [lifestyle].",
-    "by": "Friend 2"
+    "quote": "EKSEMPEL – udskift mig: Det er ikke tømmermænd, det er en [livsstil].",
+    "by": "Ven 2"
   },
   {
-    "quote": "EXAMPLE – replace me: I'm never drinking [snaps] again.",
-    "by": "Friend 3",
-    "alsoAccept": ["schnapps", "akvavit"]
+    "quote": "EKSEMPEL – udskift mig: Jeg drikker aldrig [snaps] igen.",
+    "by": "Ven 3",
+    "alsoAccept": [
+      "schnapps",
+      "akvavit"
+    ]
   }
 ]

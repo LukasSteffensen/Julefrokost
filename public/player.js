@@ -25,7 +25,7 @@ function join(payload) {
     if (res.ok) {
       myId = res.playerId;
       store.set(res.playerId);
-      $('hello').textContent = `Hi ${res.name}!`;
+      $('hello').textContent = `Hej ${res.name}!`;
       // The server sends a 'state' right after this, which picks the view.
     } else {
       // Unknown id (e.g. the server restarted): ask for a name again.
@@ -49,12 +49,12 @@ socket.on('connect', () => {
 });
 
 socket.on('disconnect', () => {
-  statusEl.textContent = 'Connection lost – reconnecting…';
+  statusEl.textContent = 'Forbindelsen røg – forbinder igen…';
 });
 
 socket.on('kicked', () => {
   leaveLocally();
-  statusEl.textContent = 'You were removed from the game.';
+  statusEl.textContent = 'Du blev fjernet fra spillet.';
 });
 
 // ---------- Rendering: the server decides what the phone shows ----------
@@ -81,7 +81,7 @@ function renderQuestion(state) {
   const q = state.quiz;
   const chosen = state.you.choice;
 
-  $('pq-meta').textContent = `Question ${q.index + 1} of ${q.total}`;
+  $('pq-meta').textContent = `Spørgsmål ${q.index + 1} af ${q.total}`;
   $('pq-text').textContent = q.text;
   $('pq-locked').hidden = chosen === null;
 
@@ -116,7 +116,7 @@ function renderQuote(state) {
   const q = state.quote;
   const sent = state.you.quote.text;
 
-  $('pt-meta').textContent = `Quote ${q.index + 1} of ${q.total}`;
+  $('pt-meta').textContent = `Citat ${q.index + 1} af ${q.total}`;
   $('pt-text').textContent = `“${q.before}_____${q.after}”` + (q.by ? ` — ${q.by}` : '');
 
   if (shownQuote !== q.index) {
@@ -126,7 +126,7 @@ function renderQuote(state) {
   $('pt-input').hidden = sent !== null;
   $('pt-send').hidden = sent !== null;
   $('pt-locked').hidden = sent === null;
-  $('pt-locked').textContent = sent === null ? '' : `Locked in: “${sent}”. Waiting for the others…`;
+  $('pt-locked').textContent = sent === null ? '' : `Låst: “${sent}”. Venter på de andre…`;
   show('quote');
 }
 
@@ -152,17 +152,17 @@ function renderChallenge(state, me) {
   let title = '';
   let sub = '';
   if (writing) {
-    $('pc-meta').textContent = 'Challenge';
-    title = `Category: ${c.category}`;
-    sub = mine.answer === null ? 'Type your favourite.' : `Locked in: “${mine.answer}”. Waiting for the others…`;
+    $('pc-meta').textContent = 'Dyst';
+    title = `Kategori: ${c.category}`;
+    sub = mine.answer === null ? 'Skriv din favorit.' : `Låst: “${mine.answer}”. Venter på de andre…`;
   } else {
-    $('pc-meta').textContent = `${c.category} · Duel ${c.duelIndex + 1} of ${c.totalDuels}`;
+    $('pc-meta').textContent = `${c.category} · Duel ${c.duelIndex + 1} af ${c.totalDuels}`;
     if (voting && !mine.canVote) {
-      title = 'Your answer is in this duel!';
-      sub = "You can't vote on this one. Try to look innocent.";
+      title = 'Dit svar er med i denne duel!';
+      sub = 'Du kan ikke stemme her. Prøv at se uskyldig ud.';
     } else if (voting) {
-      title = 'Which is your favourite?';
-      sub = mine.vote ? 'Vote locked in. Waiting for the others…' : '';
+      title = 'Hvad er din favorit?';
+      sub = mine.vote ? 'Din stemme er låst. Venter på de andre…' : '';
       for (const side of ['a', 'b']) {
         const btn = $(`pc-vote-${side}`);
         btn.textContent = c[side];
@@ -171,9 +171,9 @@ function renderChallenge(state, me) {
       }
     } else {
       const r = c.result;
-      title = r.a.points === r.b.points ? "It's a tie!" : `“${r.a.points > r.b.points ? c.a : c.b}” wins!`;
+      title = r.a.points === r.b.points ? 'Uafgjort!' : `“${r.a.points > r.b.points ? c.a : c.b}” vinder!`;
       $('pc-points').textContent = mine.gained ? `+${mine.gained}` : '';
-      sub = `Your score: ${me.score}`;
+      sub = `Dine point: ${me.score}`;
     }
   }
   $('pc-title').textContent = title;
@@ -194,7 +194,7 @@ function renderToplist(state, me) {
   const teamScreen = state.phase === 'toplist-teams';
   const waiting = intro || teamScreen;
   const myTurn = !waiting && !t.revealed && (speed || (!r && t.turnIds.includes(me.id)));
-  const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
+  const end = t.stage === 'top' ? 'TOPPEN' : 'BUNDEN';
   speedList = speed;
 
   const turnKey = `${t.index}/${t.turnNumber}`;
@@ -204,10 +204,10 @@ function renderToplist(state, me) {
     if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
   }
 
-  $('pl-meta').textContent = mine.team ? `${t.title} · Team ${mine.team}` : t.title;
+  $('pl-meta').textContent = mine.team ? `${t.title} · Hold ${mine.team}` : t.title;
   $('pl-input').hidden = !myTurn;
   $('pl-send').hidden = !myTurn;
-  $('pl-send').textContent = speed ? 'Guess' : 'Lock in';
+  $('pl-send').textContent = speed ? 'Gæt' : 'Lås svar';
   $('pl-points').hidden = !(r || t.revealed) || waiting;
 
   let title = '';
@@ -216,37 +216,37 @@ function renderToplist(state, me) {
   if (intro) {
     title = t.title;
     sub = speed
-      ? 'Speed round: look at the big screen for the rules. You will type your guesses here.'
-      : 'Look at the big screen for the rules. You will type your guesses here when it is your turn.';
+      ? 'Hurtigrunde: se reglerne på den store skærm. Du skriver dine gæt her.'
+      : 'Se reglerne på den store skærm. Du skriver dit gæt her, når det er din tur.';
   } else if (teamScreen) {
-    title = `You are on team ${mine.team}`;
-    sub = mine.teammates.length ? `Together with ${mine.teammates.join(' and ')}. Go and find them!` : 'You are on your own this time!';
+    title = `Du er på hold ${mine.team}`;
+    sub = mine.teammates.length ? `Sammen med ${mine.teammates.join(' og ')}. Find dem!` : 'Du er alene denne gang!';
   } else if (t.revealed) {
-    title = speed ? "Time's up!" : 'That was the whole list!';
+    title = speed ? 'Tiden er gået!' : 'Det var hele listen!';
     points = `+${mine.gained}`;
-    sub = speed ? `You found ${mine.hits} · Your score: ${me.score}` : `Your score: ${me.score}`;
+    sub = speed ? `Du fandt ${mine.hits} · Dine point: ${me.score}` : `Dine point: ${me.score}`;
   } else if (speed) {
     title = !fb
-      ? 'Type as many as you can!'
-      : fb.status === 'hit' ? `${fb.text} is #${fb.rank}! +${fb.points}`
-      : fb.status === 'taken' ? `${fb.text}: ${fb.by} got there first`
-      : fb.status === 'yours' ? `You already found ${fb.text}`
-      : `“${fb.text}” is not on the list`;
-    sub = `${t.found} of ${t.slots.length} found · you: ${mine.hits} (+${mine.gained})`;
+      ? 'Skriv så mange du kan!'
+      : fb.status === 'hit' ? `${fb.text} er nr. ${fb.rank}! +${fb.points}`
+      : fb.status === 'taken' ? `${fb.text}: ${fb.by} kom først`
+      : fb.status === 'yours' ? `Du har allerede fundet ${fb.text}`
+      : `“${fb.text}” er ikke på listen`;
+    sub = `${t.found} af ${t.slots.length} fundet · dig: ${mine.hits} (+${mine.gained})`;
   } else if (r) {
-    title = r.timedOut ? `${r.by} ran out of time` : r.rank === null ? `“${r.text}” is not on the list` : `${r.text} is #${r.rank}`;
+    title = r.timedOut ? `${r.by} løb tør for tid` : r.rank === null ? `“${r.text}” er ikke på listen` : `${r.text} er nr. ${r.rank}`;
     points = r.points ? `+${r.points}` : '';
-    sub = r.points ? `for ${r.by}` : '';
+    sub = r.points ? `til ${r.by}` : '';
   } else if (myTurn) {
-    title = `${mine.team ? "Your team's turn" : 'Your turn'}! Name something near the ${end} of the list`;
+    title = `${mine.team ? 'Jeres tur' : 'Din tur'}! Nævn noget tæt på ${end} af listen`;
     sub = fb
-      ? `${fb.text} is already taken by ${fb.by}. Try another!`
+      ? `${fb.text} er allerede taget af ${fb.by}. Prøv et andet!`
       : mine.teammates.length
-        ? `Agree with ${mine.teammates.join(' and ')}. The first answer sent counts.`
-        : t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
+        ? `Bliv enig med ${mine.teammates.join(' og ')}. Det første svar, der sendes, tæller.`
+        : `Tættere på nr. ${t.stage === 'top' ? 1 : t.slots.length} = flere point`;
   } else {
-    title = `${t.turnBy} is guessing…`;
-    sub = `They are aiming for the ${end.toLowerCase()} of the list`;
+    title = `${t.turnBy} gætter…`;
+    sub = `De går efter ${end.toLowerCase()} af listen`;
   }
   if ($('pl-title').textContent !== title) {
     $('pl-title').classList.remove('swap');
@@ -261,17 +261,17 @@ function renderToplist(state, me) {
 
 function renderReveal(me, result, answerText) {
   shownQuote = -1;
-  $('pr-verdict').textContent = !result ? 'Too slow!' : result.correct ? 'Correct!' : 'Wrong!';
+  $('pr-verdict').textContent = !result ? 'For langsom!' : result.correct ? 'Rigtigt!' : 'Forkert!';
   $('pr-points').textContent = result && result.correct ? `+${result.points}` : '';
-  $('pr-answer').textContent = `Answer: ${answerText}`;
-  $('pr-score').textContent = `Your score: ${me.score}`;
+  $('pr-answer').textContent = `Svar: ${answerText}`;
+  $('pr-score').textContent = `Dine point: ${me.score}`;
   show('reveal');
 }
 
 function renderScoreboard(state, me) {
   const rank = state.players.filter((p) => p.score > me.score).length + 1;
-  $('ps-rank').textContent = `#${rank} of ${state.players.length}`;
-  $('ps-score').textContent = `${me.score} points`;
+  $('ps-rank').textContent = `Nr. ${rank} af ${state.players.length}`;
+  $('ps-score').textContent = `${me.score} point`;
   show('scoreboard');
 }
 

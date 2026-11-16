@@ -39,7 +39,7 @@ socket.on('state', (state) => {
 
 function renderLobby(state) {
   const n = state.players.length;
-  $('count').textContent = n === 0 ? 'Waiting for players…' : `${n} player${n === 1 ? '' : 's'} joined`;
+  $('count').textContent = n === 0 ? 'Venter på spillere…' : `${n} ${n === 1 ? 'spiller' : 'spillere'} er med`;
 
   $('players').replaceChildren(
     ...state.players.map((p) => {
@@ -53,7 +53,7 @@ function renderLobby(state) {
       const kick = document.createElement('button');
       kick.type = 'button';
       kick.textContent = '✕';
-      kick.title = `Remove ${p.name}`;
+      kick.title = `Fjern ${p.name}`;
       kick.addEventListener('click', () => socket.emit('host:kick', p.id));
 
       li.append(name, kick);
@@ -95,7 +95,7 @@ function renderQuiz(state) {
   const revealed = state.phase === 'reveal';
   const isLast = q.index === q.total - 1;
 
-  $('q-meta').textContent = [q.category, `Question ${q.index + 1} of ${q.total}`].filter(Boolean).join(' · ');
+  $('q-meta').textContent = [q.category, `Spørgsmål ${q.index + 1} af ${q.total}`].filter(Boolean).join(' · ');
   $('q-text').textContent = q.text;
 
   $('q-options').replaceChildren(
@@ -125,9 +125,9 @@ function renderQuiz(state) {
 
   const connected = state.players.filter((p) => p.connected).length;
   $('q-status').textContent = revealed
-    ? `${q.counts[q.answer]} got it right`
-    : `${q.answeredIds.length} of ${connected} answered`;
-  $('next').textContent = !revealed ? 'Reveal now' : isLast ? 'Show scoreboard' : 'Next question';
+    ? `${q.counts[q.answer]} svarede rigtigt`
+    : `${q.answeredIds.length} af ${connected} har svaret`;
+  $('next').textContent = !revealed ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste spørgsmål';
 
   durationMs = q.durationMs;
   deadline = revealed ? 0 : performance.now() + q.remainingMs;
@@ -151,7 +151,7 @@ function renderQuote(state) {
   const reveal = q.reveal;
   const isLast = q.index === q.total - 1;
 
-  $('qt-meta').textContent = `Quote ${q.index + 1} of ${q.total}`;
+  $('qt-meta').textContent = `Citat ${q.index + 1} af ${q.total}`;
 
   // The blank has a fixed width so it doesn't give away the word's length.
   const blank = document.createElement('span');
@@ -182,13 +182,13 @@ function renderQuote(state) {
     $('qt-wrong').hidden = reveal.wrong.length < 2; // a single guess is already in the spotlight
 
     $('qt-correct').textContent = reveal.correctNames.length
-      ? `Got it right: ${reveal.correctNames.join(', ')}`
-      : 'Nobody got it right!';
+      ? `Svarede rigtigt: ${reveal.correctNames.join(', ')}`
+      : 'Ingen svarede rigtigt!';
   }
 
   const connected = state.players.filter((p) => p.connected).length;
-  $('qt-status').textContent = reveal ? '' : `${q.answeredIds.length} of ${connected} answered`;
-  $('qt-next').textContent = !reveal ? 'Reveal now' : isLast ? 'Show scoreboard' : 'Next quote';
+  $('qt-status').textContent = reveal ? '' : `${q.answeredIds.length} af ${connected} har svaret`;
+  $('qt-next').textContent = !reveal ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste citat';
 
   durationMs = q.durationMs;
   deadline = reveal ? 0 : performance.now() + q.remainingMs;
@@ -215,38 +215,38 @@ function renderChallenge(state) {
   $('ch-duel').hidden = writing;
 
   if (writing) {
-    $('ch-meta').textContent = 'Challenge';
-    $('ch-headline').textContent = `Category: ${c.category}`;
-    $('ch-hint').textContent = 'Type your favourite on your phone. The answers will duel each other!';
-    $('ch-status').textContent = `${c.answeredIds.length} of ${connected} answered`;
-    $('ch-next').textContent = 'Close answers';
+    $('ch-meta').textContent = 'Dyst';
+    $('ch-headline').textContent = `Kategori: ${c.category}`;
+    $('ch-hint').textContent = 'Skriv din favorit på telefonen. Svarene dyster mod hinanden!';
+    $('ch-status').textContent = `${c.answeredIds.length} af ${connected} har svaret`;
+    $('ch-next').textContent = 'Luk for svar';
   } else {
-    $('ch-meta').textContent = `${c.category} · Duel ${c.duelIndex + 1} of ${c.totalDuels}`;
+    $('ch-meta').textContent = `${c.category} · Duel ${c.duelIndex + 1} af ${c.totalDuels}`;
     $('ch-a-text').textContent = c.a;
     $('ch-b-text').textContent = c.b;
 
     if (voting) {
-      $('ch-headline').textContent = 'Which is your favourite? Vote now!';
+      $('ch-headline').textContent = 'Hvad er din favorit? Stem nu!';
     } else if (r.a.points === r.b.points) {
-      $('ch-headline').textContent = "It's a tie!";
+      $('ch-headline').textContent = 'Uafgjort!';
     } else {
-      $('ch-headline').textContent = `${r.a.points > r.b.points ? c.a : c.b} wins!`;
+      $('ch-headline').textContent = `${r.a.points > r.b.points ? c.a : c.b} vinder!`;
     }
 
     // After the vote: reveal who wrote each answer, who voted for it, and dim the loser.
     for (const side of ['a', 'b']) {
       const mine = r?.[side];
       const other = r?.[side === 'a' ? 'b' : 'a'];
-      $(`ch-${side}-label`).textContent = mine ? `by ${mine.authors.join(' & ') || 'someone who left'}` : '';
+      $(`ch-${side}-label`).textContent = mine ? `af ${mine.authors.join(' & ') || 'en, der er gået'}` : '';
       $(`ch-${side}-votes`).textContent = mine ? voteLine(mine) : '';
       $(`ch-${side}`).className =
         'duel-card' + (!r || mine.points === other.points ? '' : mine.points > other.points ? ' winner' : ' loser');
     }
 
     $('ch-status').textContent = voting
-      ? `${c.votedIds.length} of ${c.voterCount} voted · each vote is worth ${c.pointsPerVote} points`
+      ? `${c.votedIds.length} af ${c.voterCount} har stemt · hver stemme giver ${c.pointsPerVote} point`
       : '';
-    $('ch-next').textContent = voting ? 'Close vote' : isLast ? 'Show scoreboard' : 'Next duel';
+    $('ch-next').textContent = voting ? 'Luk afstemningen' : isLast ? 'Vis stillingen' : 'Næste duel';
   }
 
   durationMs = c.durationMs || 1;
@@ -254,7 +254,7 @@ function renderChallenge(state) {
 }
 
 function voteLine(side) {
-  if (side.voters.length === 0) return '0 votes';
+  if (side.voters.length === 0) return '0 stemmer';
   return `+${side.points} · ${side.voters.join(', ')}`;
 }
 
@@ -290,10 +290,10 @@ function renderToplist(state) {
 
   const r = t.result;
   $('tl-next').textContent = intro
-    ? t.mode === 'speed' ? 'Start the clock' : 'Continue'
-    : teamScreen ? 'Start playing'
-    : t.revealed ? (isLast ? 'Show scoreboard' : 'Next category')
-    : t.mode === 'speed' ? 'Reveal the rest' : r ? 'Next turn' : 'Skip turn';
+    ? t.mode === 'speed' ? 'Start uret' : 'Fortsæt'
+    : teamScreen ? 'Start spillet'
+    : t.revealed ? (isLast ? 'Vis stillingen' : 'Næste kategori')
+    : t.mode === 'speed' ? 'Afslør resten' : r ? 'Næste tur' : 'Spring turen over';
 }
 
 // The rules, one step at a time, so nobody has to read them off a busy screen later.
@@ -304,24 +304,24 @@ function renderToplistIntro(t) {
   let kicker = '';
   let steps = [];
   if (t.mode === 'speed') {
-    kicker = 'Speed round · everyone for themselves';
+    kicker = 'Hurtigrunde · alle mod alle';
     steps = [
-      ['⏱️', `${rules.speedSeconds / 60} minutes on the clock`, `A list of ${n} is hidden on this screen. Find as much of it as you can.`],
-      ['📱', 'Type guesses on your phone', 'As many as you like. A wrong guess costs nothing.'],
-      ['⚡', 'First to type it gets it', 'Each answer can only be claimed once, so be quick.'],
-      ['⭐', 'Rare answers pay more', 'The further down the list an answer is, the more points it gives.'],
+      ['⏱️', `${rules.speedSeconds / 60} minutter på uret`, `En liste med ${n} svar er skjult på skærmen. Find så mange af dem, som du kan.`],
+      ['📱', 'Skriv dine gæt på telefonen', 'Så mange du vil. Et forkert gæt koster ingenting.'],
+      ['⚡', 'Den første, der skriver det, får det', 'Hvert svar kan kun tages én gang, så vær hurtig.'],
+      ['⭐', 'Sjældne svar giver mere', 'Jo længere nede på listen et svar ligger, jo flere point giver det.'],
     ];
   } else {
-    kicker = alone ? 'Turn-based round · everyone for themselves' : `Team round · teams of ${rules.teamSize}`;
-    const who = alone ? 'Each player' : 'Each team';
+    kicker = alone ? 'Turrunde · alle mod alle' : `Holdrunde · hold på ${rules.teamSize}`;
+    const who = alone ? 'Hver spiller' : 'Hvert hold';
     steps = [
-      ['📜', `A list of ${n} is hidden on this screen`, alone ? 'You take turns guessing what is on it.' : 'The teams take turns guessing what is on it. Talk it over, then one of you types the answer.'],
-      ['🔝', 'First half: aim for the TOP', `${who} gets ${rules.guessesPerHalf} guesses. The closer to #1, the more points (up to ${rules.maxPoints}).`],
-      ['🔻', 'Second half: aim for the BOTTOM', `${who} gets ${rules.guessesPerHalf} more. Now the closer to #${n}, the more points.`],
-      ['❌', 'Not on the list? No points', `You have ${rules.turnSeconds} seconds per guess. Answers already on the board can't be used again.`],
+      ['📜', `En liste med ${n} svar er skjult på skærmen`, alone ? 'I skiftes til at gætte, hvad der står på den.' : 'Holdene skiftes til at gætte, hvad der står på den. Snak sammen, og lad så én af jer skrive svaret.'],
+      ['🔝', 'Første halvleg: gå efter TOPPEN', `${who} får ${rules.guessesPerHalf} gæt. Jo tættere på nr. 1, jo flere point (op til ${rules.maxPoints}).`],
+      ['🔻', 'Anden halvleg: gå efter BUNDEN', `${who} får ${rules.guessesPerHalf} gæt mere. Nu gælder det: jo tættere på nr. ${n}, jo flere point.`],
+      ['❌', 'Ikke på listen? Ingen point', `I har ${rules.turnSeconds} sekunder pr. gæt. Svar, der allerede er på tavlen, kan ikke bruges igen.`],
     ];
   }
-  $('tl-intro-kicker').textContent = `Category ${t.index + 1} of ${t.total} · ${kicker}`;
+  $('tl-intro-kicker').textContent = `Kategori ${t.index + 1} af ${t.total} · ${kicker}`;
   $('tl-intro-title').textContent = t.title;
   $('tl-intro-sub').textContent = t.prompt;
 
@@ -363,14 +363,14 @@ function renderToplistPlay(state) {
   const top = t.stage === 'top';
   const running = !t.revealed && !r;
 
-  $('tl-meta').textContent = `Category ${t.index + 1} of ${t.total} · ${t.title}`;
+  $('tl-meta').textContent = `Kategori ${t.index + 1} af ${t.total} · ${t.title}`;
 
   let goal = '';
   let goalClass = 'goal';
-  if (t.revealed) goal = 'The whole list';
-  else if (speed) goal = 'Speed round';
+  if (t.revealed) goal = 'Hele listen';
+  else if (speed) goal = 'Hurtigrunde';
   else {
-    goal = top ? '🔝 First half: aim for the TOP' : `🔻 Second half: aim for the BOTTOM`;
+    goal = top ? '🔝 Første halvleg: gå efter TOPPEN' : '🔻 Anden halvleg: gå efter BUNDEN';
     goalClass += top ? ' top' : ' bottom';
   }
   $('tl-goal').textContent = goal;
@@ -379,22 +379,22 @@ function renderToplistPlay(state) {
   let headline = '';
   let detail = '';
   if (t.revealed) {
-    headline = 'Here is the whole list';
-    detail = `${t.found} of ${t.slots.length} found`;
+    headline = 'Her er hele listen';
+    detail = `${t.found} af ${t.slots.length} fundet`;
   } else if (speed) {
-    headline = 'Type as many as you can on your phone!';
+    headline = 'Skriv så mange du kan på telefonen!';
     detail = t.prompt;
   } else if (!r) {
-    headline = `${t.turnBy}, it's your turn`;
-    detail = top ? 'Name something you think is near #1' : `Name something you think is near #${t.slots.length}`;
+    headline = `${t.turnBy}, det er ${t.mode === 'teams' ? 'jeres' : 'din'} tur`;
+    detail = `Nævn noget, ${t.mode === 'teams' ? 'I' : 'du'} tror ligger tæt på nr. ${top ? 1 : t.slots.length}`;
   } else if (r.timedOut) {
-    headline = `${r.by} ran out of time`;
+    headline = `${r.by} løb tør for tid`;
   } else if (r.rank === null) {
-    headline = `“${r.text}” is not on the list`;
-    detail = `Nothing for ${r.by}`;
+    headline = `“${r.text}” er ikke på listen`;
+    detail = `Ingen point til ${r.by}`;
   } else {
-    headline = `${r.text} is #${r.rank}`;
-    detail = `+${r.points} for ${r.by}`;
+    headline = `${r.text} er nr. ${r.rank}`;
+    detail = `+${r.points} til ${r.by}`;
   }
   $('tl-title').textContent = headline;
   $('tl-result').textContent = detail;
@@ -416,16 +416,16 @@ function renderToplistPlay(state) {
       li.append(head);
       if (t.mode === 'teams') li.append(el('p', '', side.members.join(' · ')));
       if (speed) li.classList.add('leader');
-      if (side.active) li.append(el('span', 'side-turn', r ? 'just played' : 'guessing now'));
+      if (side.active) li.append(el('span', 'side-turn', r ? 'har lige gættet' : 'gætter nu'));
       return li;
     })
   );
 
   $('tl-status').textContent = t.revealed
-    ? 'Scroll the list to see what was missed'
+    ? 'Rul i listen for at se, hvad der manglede'
     : speed
-      ? `${t.found} of ${t.slots.length} found · first to type it gets it`
-      : `Turn ${t.turnNumber} of ${t.turnCount}`;
+      ? `${t.found} af ${t.slots.length} fundet · den første, der skriver det, får det`
+      : `Tur ${t.turnNumber} af ${t.turnCount}`;
 
   renderToplistBoard(t);
 
@@ -439,7 +439,7 @@ function speedLeaders(t) {
   return [...found]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
-    .map(([label, count]) => ({ label, points: `${count} found`, members: [], active: false }));
+    .map(([label, count]) => ({ label, points: `${count} fundet`, members: [], active: false }));
 }
 
 // One long scrollable list. Rows are made once per list and then updated in place,
