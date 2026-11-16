@@ -182,13 +182,17 @@ function renderChallenge(state, me) {
 }
 
 let shownTurn = ''; // so a state update doesn't wipe what the player is typing
+let speedList = false; // speed lists keep the keyboard open for the next guess
 
 function renderToplist(state, me) {
   const t = state.toplist;
   const mine = state.you.toplist;
   const r = t.result;
-  const myTurn = !r && !t.revealed && t.turnIds.includes(me.id);
+  const fb = mine.feedback;
+  const speed = t.mode === 'speed';
+  const myTurn = !t.revealed && (speed || (!r && t.turnIds.includes(me.id)));
   const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
+  speedList = speed;
 
   const turnKey = `${t.index}/${t.turnNumber}`;
   if (myTurn && shownTurn !== turnKey) {
@@ -200,23 +204,32 @@ function renderToplist(state, me) {
   $('pl-meta').textContent = mine.team ? `${t.title} · Team ${mine.team}` : t.title;
   $('pl-input').hidden = !myTurn;
   $('pl-send').hidden = !myTurn;
+  $('pl-send').textContent = speed ? 'Guess' : 'Lock in';
   $('pl-points').hidden = !(r || t.revealed);
 
   let title = '';
   let sub = '';
   let points = '';
   if (t.revealed) {
-    title = 'That was the whole list!';
+    title = speed ? "Time's up!" : 'That was the whole list!';
     points = `+${mine.gained}`;
-    sub = `Your score: ${me.score}`;
+    sub = speed ? `You found ${mine.hits} · Your score: ${me.score}` : `Your score: ${me.score}`;
+  } else if (speed) {
+    title = !fb
+      ? 'Type as many as you can!'
+      : fb.status === 'hit' ? `${fb.text} is #${fb.rank}! +${fb.points}`
+      : fb.status === 'taken' ? `${fb.text}: ${fb.by} got there first`
+      : fb.status === 'yours' ? `You already found ${fb.text}`
+      : `“${fb.text}” is not on the list`;
+    sub = `${t.found} of ${t.slots.length} found · you: ${mine.hits} (+${mine.gained})`;
   } else if (r) {
     title = r.timedOut ? `${r.by} ran out of time` : r.rank === null ? `“${r.text}” is not on the list` : `${r.text} is #${r.rank}`;
     points = r.points ? `+${r.points}` : '';
     sub = r.points ? `for ${r.by}` : '';
   } else if (myTurn) {
     title = `${mine.team ? "Your team's turn" : 'Your turn'}! Name something near the ${end} of the list`;
-    sub = mine.note
-      ? `${mine.note.text} is already taken by ${mine.note.by}. Try another!`
+    sub = fb
+      ? `${fb.text} is already taken by ${fb.by}. Try another!`
       : mine.teammates.length
         ? `Agree with ${mine.teammates.join(' and ')}. The first answer sent counts.`
         : t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
@@ -267,7 +280,10 @@ $('toplist-view').addEventListener('submit', (e) => {
   const text = $('pl-input').value.trim();
   if (!text) return;
   socket.emit('player:toplist-guess', text);
-  if (navigator.vibrate) navigator.vibrate(30);
+  if (speedList) {
+    $('pl-input').value = '';
+    $('pl-input').focus();
+  } else if (navigator.vibrate) navigator.vibrate(30);
 });
 
 $('pc-form').addEventListener('submit', (e) => {

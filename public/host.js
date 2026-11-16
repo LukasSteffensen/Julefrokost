@@ -85,7 +85,6 @@ $('start-quiz').addEventListener('click', () => startRound('quiz'));
 $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
 $('start-toplist').addEventListener('click', () => startRound('toplist'));
-$('start-toplist-teams').addEventListener('click', () => startRound('toplist-teams'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
 
@@ -266,15 +265,24 @@ $('ch-next').addEventListener('click', () => socket.emit('host:next'));
 function renderToplist(state) {
   const t = state.toplist;
   const r = t.result;
+  const speed = t.mode === 'speed';
   const isLast = t.index === t.total - 1;
   const end = t.stage === 'top' ? 'TOP' : 'BOTTOM';
+  const running = !t.revealed && !r;
 
-  $('tl-meta').textContent = [t.title, t.revealed ? 'The whole list' : `Turn ${t.turnNumber} of ${t.turnCount}`].join(' · ');
+  let progress = 'The whole list';
+  if (!t.revealed && speed) progress = 'Speed round';
+  else if (!t.revealed) progress = `${t.stage === 'top' ? 'First half: the top' : 'Second half: the bottom'} · Turn ${t.turnNumber} of ${t.turnCount}`;
+  $('tl-meta').textContent = `${t.title} · ${progress}`;
 
   let headline = '';
   let detail = '';
   if (t.revealed) {
     headline = 'Here is the whole list';
+    detail = speed ? `${t.found} of ${t.slots.length} found` : '';
+  } else if (speed) {
+    headline = 'Type as many as you can on your phone!';
+    detail = t.prompt;
   } else if (!r) {
     headline = `${t.turnBy}: name something near the ${end}`;
     detail = t.prompt;
@@ -291,7 +299,8 @@ function renderToplist(state) {
   $('tl-result').textContent = detail;
   $('tl-result').className = 'tl-result' + (r ? (r.points ? ' hit' : ' miss') : '');
 
-  // Who is playing (and, in team mode, with whom). The side whose turn it is lights up.
+  // Who takes the turns (and, in team mode, with whom). The side whose turn it is lights up.
+  $('tl-sides').hidden = t.sides.length === 0;
   $('tl-sides').replaceChildren(
     ...t.sides.map((side) => {
       const li = document.createElement('li');
@@ -299,7 +308,7 @@ function renderToplist(state) {
       const label = document.createElement('b');
       label.textContent = side.label;
       li.append(label);
-      if (t.teamMode) li.append(` ${side.members.join(', ')}`);
+      if (t.mode === 'teams') li.append(` ${side.members.join(', ')}`);
       return li;
     })
   );
@@ -330,11 +339,16 @@ function renderToplist(state) {
     })
   );
 
-  $('tl-status').textContent = t.revealed ? '' : t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
-  $('tl-next').textContent = t.revealed ? (isLast ? 'Show scoreboard' : 'Next list') : r ? 'Next turn' : 'Skip turn';
+  let status = '';
+  if (!t.revealed && speed) status = `${t.found} of ${t.slots.length} found · first to type it gets it`;
+  else if (!t.revealed) status = t.stage === 'top' ? 'Closer to #1 = more points' : `Closer to #${t.slots.length} = more points`;
+  $('tl-status').textContent = status;
+  $('tl-next').textContent = t.revealed
+    ? isLast ? 'Show scoreboard' : 'Next list'
+    : speed ? 'Reveal the rest' : r ? 'Next turn' : 'Skip turn';
 
   durationMs = t.durationMs;
-  deadline = r || t.revealed ? 0 : performance.now() + t.remainingMs;
+  deadline = running ? performance.now() + t.remainingMs : 0;
 }
 
 $('tl-next').addEventListener('click', () => socket.emit('host:next'));

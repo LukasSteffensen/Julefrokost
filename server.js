@@ -39,7 +39,7 @@ app.get('/host', (req, res) => res.sendFile('host.html', { root: PUBLIC_DIR }));
 const game = {
   // 'lobby' | 'scoreboard' | quiz: 'question', 'reveal' | quotes: 'quote', 'quote-reveal'
   // | challenge: 'challenge-write', 'challenge-vote', 'challenge-result'
-  // | toplist: 'toplist-turn', 'toplist-result', 'toplist-reveal'
+  // | toplist: 'toplist-speed', 'toplist-turn', 'toplist-result', 'toplist-reveal'
   phase: 'lobby',
   players: new Map(), // playerId -> { id, name, score, connected, socketId }
 };
@@ -49,9 +49,7 @@ const quiz = createQuiz(game, sendState);
 const quotes = createQuotes(game, sendState);
 const challenge = createChallenge(game, sendState);
 const toplist = createToplist(game, sendState);
-// Same round, but with the players grouped into teams of three.
-const toplistTeams = { start: () => toplist.start({ teams: true }), next() {}, stop() {} };
-const rounds = { quiz, quotes, challenge, toplist, 'toplist-teams': toplistTeams };
+const rounds = { quiz, quotes, challenge, toplist };
 
 function publicState() {
   return {

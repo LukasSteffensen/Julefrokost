@@ -1,10 +1,17 @@
-// Top list round: a ranked list (toplists.json) is hidden on the shared screen.
-// Players (or teams of three) take turns. First everyone names something they
-// think is near the TOP of the list, then everyone names something they think
-// is near the BOTTOM. The closer to that end, the more points; a guess that
-// isn't on the list at all gives nothing.
+// Top list round: ranked lists (toplists.json) are hidden on the shared screen
+// and played one after another. Each list has a "mode":
+//
+//   "speed"  Everyone types as many guesses as they can before the time runs
+//            out. The first player to find an entry claims it.
+//   "teams"  Random teams of three take turns. In the first half every team
+//            tries to name the TOP of the list; in the second half the BOTTOM.
+//            The closer to that end, the more points. A guess that isn't on
+//            the list at all gives nothing.
+//   "turns"  Like "teams", but every player is on their own.
+//
 // Phases it drives, per list:
-//   'toplist-turn' <-> 'toplist-result' (one pair per turn) -> 'toplist-reveal'
+//   speed:        'toplist-speed' -> 'toplist-reveal'
+//   teams/turns:  'toplist-turn' <-> 'toplist-result' (one pair per guess) -> 'toplist-reveal'
 // and after the last list: 'scoreboard'
 
 const fs = require('fs');
@@ -12,13 +19,21 @@ const path = require('path');
 const { normalize, editDistance } = require('./text');
 
 const LISTS_FILE = path.join(__dirname, '..', 'toplists.json');
+const MODES = ['speed', 'teams', 'turns'];
+const MAX_GUESS_LENGTH = 60;
+
+// Speed lists
+const SPEED_TIME_MS = 120_000;
+const SPEED_BASE_POINTS = 50;
+const SPEED_POINTS_PER_RANK = 1; // further down the list = harder to think of = worth more
+
+// Turn-based lists
+const TEAM_SIZE = 3;
+const GUESSES_PER_HALF = 2; // each team gets this many tries at the top, then at the bottom
 const TURN_TIME_MS = 45_000;
 const RESULT_TIME_MS = 7_000; // the result stays up this long, unless the host skips ahead
 const MIN_POINTS = 100; // on the list, but at the wrong end
 const MAX_POINTS = 1000; // exactly #1 (top) or exactly last (bottom)
-const TEAM_SIZE = 3;
-const MIN_TURNS_PER_LIST = 8; // with few players or teams, everyone goes more than once
-const MAX_GUESS_LENGTH = 60;
 const TEAM_NAMES = [
   'Nisserne', 'Rensdyrene', 'Julebukkene', 'Snemændene', 'Pebernødderne', 'Risengrødene',
   'Gløggerne', 'Flæskestegene', 'Brunkagerne', 'Julestjernerne', 'Mandelgaverne', 'Æbleskiverne',
@@ -56,6 +71,7 @@ function loadLists() {
     lists.push({
       title: list.title,
       prompt: typeof list.prompt === 'string' ? list.prompt : '',
+      mode: MODES.includes(list.mode) ? list.mode : 'speed',
       strict: list.strict === true, // true: no typos forgiven (Sofia is not Sofie)
       entries,
     });
@@ -86,13 +102,14 @@ function shuffle(items) {
   return a;
 }
 
-// Solo: one side per player. Teams: random groups of three; a single leftover
-// player joins the last team, two leftover players form their own.
-function makeSides(players, teams) {
+// Random groups of three. A single leftover player joins the last team, two
+// leftover players form their own. With very few players the teams shrink so
+// there are always at least two of them: 4 players play 2 v 2, fewer play alone.
+function makeTeams(players) {
   const ids = shuffle(players.map((p) => p.id));
-  if (!teams) return ids.map((id) => ({ name: null, memberIds: [id] }));
+  const size = ids.length <= 3 ? 1 : ids.length === 4 ? 2 : TEAM_SIZE;
   const groups = [];
-  for (let i = 0; i < ids.length; i += TEAM_SIZE) groups.push(ids.slice(i, i + TEAM_SIZE));
+  for (let i = 0; i < ids.length; i += size) groups.push(ids.slice(i, i + size));
   if (groups.length > 1 && groups.at(-1).length === 1) groups.at(-2).push(...groups.pop());
   const names = shuffle(TEAM_NAMES);
   return groups.map((memberIds, i) => ({ name: names[i] ?? `Team ${i + 1}`, memberIds }));
@@ -101,13 +118,14 @@ function makeSides(players, teams) {
 function createToplist(game, sendState) {
   let lists = [];
   let index = -1;
-  let teamMode = false;
-  let sides = [];
+  let teams = null; // made when the first "teams" list starts, then kept for the later ones
+  let sides = []; // who takes the turns on the current list: the teams, or every player alone
   let turns = []; // [{ side, stage: 'top' | 'bottom' }]
   let turnIndex = -1;
-  let claims = new Map(); // rank -> { side, stage }
+  let claims = new Map(); // rank -> the side that found it
   let gained = new Map(); // playerId -> points on this list
-  let notes = new Map(); // playerId -> { text, by }: "that one is already taken"
+  let feedback = new Map(); // playerId -> what happened to their latest guess (private)
+  let hits = new Map(); // playerId -> entries found on this list (speed)
   let result = null;
   let startedAt = 0;
   let timer = null;
@@ -115,19 +133,18 @@ function createToplist(game, sendState) {
   const active = () => game.phase.startsWith('toplist');
   const current = () => lists[index];
   const turn = () => turns[turnIndex];
+  const connected = () => [...game.players.values()].filter((p) => p.connected);
   const memberNames = (side) => side.memberIds.map((id) => game.players.get(id)?.name).filter(Boolean);
   const sideLabel = (side) => side.name ?? memberNames(side)[0] ?? 'Someone who left';
   const canPlay = (side) => side.memberIds.some((id) => game.players.get(id)?.connected);
 
   // Re-reads the file on every start, so you can edit lists without restarting.
-  function start({ teams = false } = {}) {
+  function start() {
     const loaded = loadLists();
     if (loaded.length === 0) throw new Error('No lists with entries found in toplists.json');
-    const players = [...game.players.values()].filter((p) => p.connected);
-    if (players.length === 0) throw new Error('Nobody has joined yet');
+    if (connected().length === 0) throw new Error('Nobody has joined yet');
     lists = loaded;
-    teamMode = teams;
-    sides = makeSides(players, teams);
+    teams = null;
     index = -1;
     nextList();
   }
@@ -137,38 +154,111 @@ function createToplist(game, sendState) {
     index += 1;
     claims = new Map();
     gained = new Map();
-    notes = new Map();
+    feedback = new Map();
+    hits = new Map();
     result = null;
+    turns = [];
+    turnIndex = -1;
     if (index >= lists.length) {
       game.phase = 'scoreboard';
       sendState();
       return;
     }
-    // Everyone aims for the top first; the bottom pass runs in reverse order,
-    // so whoever had to go last gets to go first.
+
+    const { mode } = current();
+    if (mode === 'speed') {
+      sides = [];
+      game.phase = 'toplist-speed';
+      startedAt = Date.now();
+      timer = setTimeout(reveal, SPEED_TIME_MS);
+      sendState();
+      return;
+    }
+
+    if (mode === 'teams') {
+      // Anyone who joined after the teams were made is put on the smallest team.
+      teams ??= makeTeams(connected());
+      for (const p of connected()) {
+        if (teams.some((t) => t.memberIds.includes(p.id))) continue;
+        teams.reduce((a, b) => (b.memberIds.length < a.memberIds.length ? b : a)).memberIds.push(p.id);
+      }
+      sides = teams;
+    } else {
+      sides = shuffle(connected()).map((p) => ({ name: null, memberIds: [p.id] }));
+    }
+    // First half: everyone aims for the top. Second half: the bottom, in reverse
+    // order, so whoever had to go last gets to go first.
     const order = shuffle(sides);
-    turns = [];
-    do {
-      turns.push(...order.map((side) => ({ side, stage: 'top' })));
-      turns.push(...[...order].reverse().map((side) => ({ side, stage: 'bottom' })));
-    } while (turns.length < MIN_TURNS_PER_LIST);
-    turnIndex = -1;
+    for (let i = 0; i < GUESSES_PER_HALF; i++) turns.push(...order.map((side) => ({ side, stage: 'top' })));
+    for (let i = 0; i < GUESSES_PER_HALF; i++) turns.push(...[...order].reverse().map((side) => ({ side, stage: 'bottom' })));
     nextTurn();
   }
+
+  function award(side, points) {
+    for (const id of side.memberIds) {
+      const player = game.players.get(id);
+      if (!player) continue;
+      player.score += points;
+      gained.set(id, (gained.get(id) ?? 0) + points);
+    }
+  }
+
+  function guess(playerId, text) {
+    const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_GUESS_LENGTH);
+    if (!clean || !game.players.has(playerId)) return;
+    if (game.phase === 'toplist-speed') speedGuess(playerId, clean);
+    else if (game.phase === 'toplist-turn' && turn().side.memberIds.includes(playerId)) turnGuess(playerId, clean);
+  }
+
+  // ----- Speed -----
+
+  function speedGuess(playerId, text) {
+    const matches = findEntries(current(), text);
+    const entry = matches.find((e) => !claims.has(e.rank));
+    if (entry) {
+      const points = SPEED_BASE_POINTS + SPEED_POINTS_PER_RANK * entry.rank;
+      const side = { name: null, memberIds: [playerId] };
+      claims.set(entry.rank, side);
+      award(side, points);
+      hits.set(playerId, (hits.get(playerId) ?? 0) + 1);
+      feedback.set(playerId, { status: 'hit', text: entry.name, rank: entry.rank, points });
+    } else if (matches.length) {
+      const owner = claims.get(matches[0].rank);
+      feedback.set(playerId, {
+        status: owner.memberIds.includes(playerId) ? 'yours' : 'taken',
+        text: matches[0].name,
+        by: sideLabel(owner),
+      });
+    } else {
+      feedback.set(playerId, { status: 'miss', text });
+    }
+    if (claims.size === current().entries.length) reveal();
+    else sendState();
+  }
+
+  function reveal() {
+    if (!active()) return;
+    clearTimeout(timer);
+    result = null;
+    game.phase = 'toplist-reveal';
+    sendState();
+  }
+
+  // ----- Turns -----
 
   function nextTurn() {
     clearTimeout(timer);
     result = null;
-    notes = new Map();
+    feedback = new Map();
     do turnIndex += 1;
     while (turnIndex < turns.length && !canPlay(turn().side)); // skip sides where everyone has left
     if (turnIndex >= turns.length) {
-      game.phase = 'toplist-reveal';
-    } else {
-      game.phase = 'toplist-turn';
-      startedAt = Date.now();
-      timer = setTimeout(() => finishTurn(null, null), TURN_TIME_MS);
+      reveal();
+      return;
     }
+    game.phase = 'toplist-turn';
+    startedAt = Date.now();
+    timer = setTimeout(() => finishTurn(null, null), TURN_TIME_MS);
     sendState();
   }
 
@@ -178,20 +268,17 @@ function createToplist(game, sendState) {
     return Math.round(MIN_POINTS + (MAX_POINTS - MIN_POINTS) * closeness);
   }
 
-  function guess(playerId, text) {
-    if (game.phase !== 'toplist-turn' || !turn().side.memberIds.includes(playerId)) return;
-    const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_GUESS_LENGTH);
-    if (!clean) return;
-    const matches = findEntries(current(), clean);
+  function turnGuess(playerId, text) {
+    const matches = findEntries(current(), text);
     const free = matches.filter((e) => !claims.has(e.rank));
     if (matches.length && !free.length) {
       // Already on the board: no penalty, just try something else.
-      notes.set(playerId, { text: matches[0].name, by: sideLabel(claims.get(matches[0].rank).side) });
+      feedback.set(playerId, { status: 'taken', text: matches[0].name, by: sideLabel(claims.get(matches[0].rank)) });
       sendState();
       return;
     }
     // Aiming for the bottom, the lowest entry with that name is the kindest reading.
-    finishTurn(clean, (turn().stage === 'top' ? free[0] : free.at(-1)) ?? null);
+    finishTurn(text, (turn().stage === 'top' ? free[0] : free.at(-1)) ?? null);
   }
 
   // text === null means the timer ran out.
@@ -201,13 +288,8 @@ function createToplist(game, sendState) {
     const { side, stage } = turn();
     const points = entry ? pointsFor(entry.rank, stage) : 0;
     if (entry) {
-      claims.set(entry.rank, { side, stage });
-      for (const id of side.memberIds) {
-        const player = game.players.get(id);
-        if (!player) continue;
-        player.score += points;
-        gained.set(id, (gained.get(id) ?? 0) + points);
-      }
+      claims.set(entry.rank, side);
+      award(side, points);
     }
     result = {
       by: sideLabel(side),
@@ -215,7 +297,6 @@ function createToplist(game, sendState) {
       timedOut: text === null,
       text: entry ? entry.name : text,
       rank: entry ? entry.rank : null,
-      count: entry ? entry.count : null,
       points,
     };
     game.phase = 'toplist-result';
@@ -224,7 +305,8 @@ function createToplist(game, sendState) {
   }
 
   function next() {
-    if (game.phase === 'toplist-turn') finishTurn(null, null);
+    if (game.phase === 'toplist-speed') reveal();
+    else if (game.phase === 'toplist-turn') finishTurn(null, null);
     else if (game.phase === 'toplist-result') nextTurn();
     else if (game.phase === 'toplist-reveal') nextList();
   }
@@ -238,15 +320,18 @@ function createToplist(game, sendState) {
     if (!active()) return null;
     const list = current();
     const revealed = game.phase === 'toplist-reveal';
-    const waiting = game.phase === 'toplist-turn';
-    const t = revealed ? null : turn();
+    const speed = list.mode === 'speed';
+    const t = !speed && !revealed ? turn() : null;
+    const durationMs = speed ? SPEED_TIME_MS : TURN_TIME_MS;
+    const running = game.phase === 'toplist-speed' || game.phase === 'toplist-turn';
     return {
       index,
       total: lists.length,
       title: list.title,
       prompt: list.prompt,
-      teamMode,
+      mode: list.mode,
       revealed,
+      found: claims.size,
       turnNumber: turnIndex + 1,
       turnCount: turns.length,
       stage: t?.stage ?? null,
@@ -254,16 +339,16 @@ function createToplist(game, sendState) {
       turnIds: t ? t.side.memberIds : [],
       sides: sides.map((side) => ({ label: sideLabel(side), members: memberNames(side), active: t?.side === side })),
       result,
-      durationMs: TURN_TIME_MS,
-      remainingMs: waiting ? Math.max(0, TURN_TIME_MS - (Date.now() - startedAt)) : 0,
+      durationMs,
+      remainingMs: running ? Math.max(0, durationMs - (Date.now() - startedAt)) : 0,
       slots: list.entries.map((e) => {
-        const claim = claims.get(e.rank);
-        const open = revealed || claim !== undefined;
+        const owner = claims.get(e.rank);
+        const open = revealed || owner !== undefined;
         return {
           rank: e.rank,
           name: open ? e.name : null,
           count: open ? e.count : null,
-          by: claim ? sideLabel(claim.side) : null,
+          by: owner ? sideLabel(owner) : null,
         };
       }),
     };
@@ -275,7 +360,8 @@ function createToplist(game, sendState) {
     return {
       team: side?.name ?? null,
       teammates: side ? memberNames({ memberIds: side.memberIds.filter((id) => id !== playerId) }) : [],
-      note: notes.get(playerId) ?? null,
+      feedback: feedback.get(playerId) ?? null,
+      hits: hits.get(playerId) ?? 0,
       gained: gained.get(playerId) ?? 0,
     };
   }
