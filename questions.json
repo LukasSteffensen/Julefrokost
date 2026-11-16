@@ -1,0 +1,44 @@
+[
+  {
+    "category": "Our year",
+    "question": "EXAMPLE – replace me: Who fell asleep first on the summer house trip?",
+    "options": ["Friend 1", "Friend 2", "Friend 3", "Friend 4"],
+    "answer": 0
+  },
+  {
+    "category": "Our year",
+    "question": "EXAMPLE – replace me: Which city did we visit in the spring?",
+    "options": ["Berlin", "Aarhus", "Prague", "Malmö"],
+    "answer": 2
+  },
+  {
+    "category": "Our year",
+    "question": "EXAMPLE – replace me: True or false: someone in this room got a new job this year.",
+    "options": ["True", "False"],
+    "answer": 0
+  },
+  {
+    "category": "The world 2026",
+    "question": "Which country hosted the 2026 Winter Olympics?",
+    "options": ["France", "Italy", "Switzerland", "Austria"],
+    "answer": 1
+  },
+  {
+    "category": "The world 2026",
+    "question": "How many countries shared the hosting of the 2026 men's football World Cup?",
+    "options": ["One", "Two", "Three", "Four"],
+    "answer": 2
+  },
+  {
+    "category": "The world 2026",
+    "question": "How many teams played in the 2026 men's football World Cup, the biggest ever?",
+    "options": ["32", "40", "48", "64"],
+    "answer": 2
+  },
+  {
+    "category": "Denmark 2026",
+    "question": "2026 was the first full year in which PostNord no longer delivered what in Denmark?",
+    "options": ["Parcels", "Letters", "Newspapers", "Christmas cards only"],
+    "answer": 1
+  }
+]

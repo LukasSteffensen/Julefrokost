@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Julefrokost Game – Screen</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Lobby -->
+  <main id="lobby-view" class="host">
+    <aside class="join-card">
+      <p class="muted">Scan to join</p>
+      <img id="qr" alt="QR code to join the game">
+      <p id="join-url" class="join-url"></p>
+    </aside>
+
+    <section>
+      <h1>Julefrokost Game</h1>
+      <h2 id="count" class="muted">Waiting for players…</h2>
+      <ul id="players" class="players"></ul>
+      <div class="host-actions">
+        <button id="start-quiz" type="button">Start quiz</button>
+        <button id="start-quotes" type="button">Start quotes</button>
+        <button id="start-challenge" type="button">Start challenge</button>
+        <button id="reset-scores" class="quiet" type="button">Reset scores</button>
+      </div>
+      <p id="host-error" class="error" hidden></p>
+    </section>
+  </main>
+
+  <!-- Quiz question + reveal -->
+  <main id="quiz-view" class="stage" hidden>
+    <p id="q-meta" class="muted q-meta"></p>
+    <h1 id="q-text" class="q-text"></h1>
+    <div class="timer"><div class="timer-bar"></div></div>
+    <ol id="q-options" class="options"></ol>
+    <div class="stage-footer">
+      <p id="q-status" class="muted"></p>
+      <button id="next" type="button">Next</button>
+    </div>
+  </main>
+
+  <!-- Quote: fill in the blank + reveal -->
+  <main id="quote-view" class="stage" hidden>
+    <p id="qt-meta" class="muted q-meta"></p>
+    <blockquote class="quote">
+      <p id="qt-text"></p>
+      <footer id="qt-by" class="muted"></footer>
+    </blockquote>
+    <div class="timer"><div class="timer-bar"></div></div>
+    <div id="qt-reveal" class="quote-reveal" hidden>
+      <div id="qt-featured" class="featured" hidden>
+        <p class="muted"><span id="qt-featured-name"></span> thought it was…</p>
+        <p id="qt-featured-text" class="featured-text"></p>
+      </div>
+      <ul id="qt-wrong" class="guesses"></ul>
+      <p id="qt-correct" class="got-it"></p>
+    </div>
+    <div class="stage-footer">
+      <p id="qt-status" class="muted"></p>
+      <button id="qt-next" type="button">Next</button>
+    </div>
+  </main>
+
+  <!-- Challenge: category duels -->
+  <main id="challenge-view" class="stage" hidden>
+    <p id="ch-meta" class="muted q-meta"></p>
+    <h1 id="ch-headline"></h1>
+    <div class="timer"><div class="timer-bar"></div></div>
+    <p id="ch-hint" class="write-hint"></p>
+    <div id="ch-duel" class="duel">
+      <section id="ch-a" class="duel-card">
+        <p id="ch-a-label" class="muted"></p>
+        <p id="ch-a-text" class="duel-text"></p>
+        <p id="ch-a-votes" class="duel-votes"></p>
+      </section>
+      <p class="vs">VS</p>
+      <section id="ch-b" class="duel-card">
+        <p id="ch-b-label" class="muted"></p>
+        <p id="ch-b-text" class="duel-text"></p>
+        <p id="ch-b-votes" class="duel-votes"></p>
+      </section>
+    </div>
+    <div class="stage-footer">
+      <p id="ch-status" class="muted"></p>
+      <button id="ch-next" type="button">Next</button>
+    </div>
+  </main>
+
+  <!-- Scoreboard -->
+  <main id="scoreboard-view" class="stage" hidden>
+    <h1>Scoreboard</h1>
+    <ol id="scores" class="scores"></ol>
+    <div class="stage-footer">
+      <span></span>
+      <button id="to-lobby" type="button">Back to lobby</button>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/host.js"></script>
+</body>
+</html>

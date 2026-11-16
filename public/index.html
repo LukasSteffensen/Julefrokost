@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Julefrokost Game</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="phone">
+    <!-- Join form -->
+    <form id="join-view" hidden>
+      <h1>Julefrokost Game</h1>
+      <p class="muted">Enter your name to join</p>
+      <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name" required>
+      <button type="submit">Join</button>
+    </form>
+
+    <!-- Lobby -->
+    <section id="lobby-view" hidden>
+      <h1 id="hello"></h1>
+      <p class="muted">You're in! Look at the big screen.</p>
+      <button id="buzz" class="big" type="button">Buzz!</button>
+      <button id="leave" class="quiet" type="button">Leave game</button>
+    </section>
+
+    <!-- Quiz: pick an answer -->
+    <section id="question-view" hidden>
+      <p id="pq-meta" class="muted"></p>
+      <h2 id="pq-text"></h2>
+      <div id="pq-options" class="answers"></div>
+      <p id="pq-locked" class="muted" hidden>Answer locked in. Waiting for the others…</p>
+    </section>
+
+    <!-- Quote: type the missing word -->
+    <form id="quote-view" hidden>
+      <p id="pt-meta" class="muted"></p>
+      <h2 id="pt-text"></h2>
+      <input id="pt-input" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="The missing word" required>
+      <button id="pt-send" type="submit">Lock in</button>
+      <p id="pt-locked" class="muted" hidden></p>
+    </form>
+
+    <!-- Challenge: write an answer, then vote in the duels -->
+    <section id="challenge-view" hidden>
+      <p id="pc-meta" class="muted"></p>
+      <h2 id="pc-title"></h2>
+      <form id="pc-form" hidden>
+        <input id="pc-input" maxlength="40" autocomplete="off" placeholder="Your answer" required>
+        <button type="submit">Lock in</button>
+      </form>
+      <div id="pc-votes" class="answers" hidden>
+        <button id="pc-vote-a" class="vote a" type="button"></button>
+        <button id="pc-vote-b" class="vote b" type="button"></button>
+      </div>
+      <p id="pc-points" class="points" hidden></p>
+      <p id="pc-sub" class="muted"></p>
+    </section>
+
+    <!-- Result of the question / quote -->
+    <section id="reveal-view" hidden>
+      <h1 id="pr-verdict"></h1>
+      <p id="pr-points" class="points"></p>
+      <p id="pr-answer" class="muted"></p>
+      <p id="pr-score"></p>
+    </section>
+
+    <!-- Scoreboard -->
+    <section id="scoreboard-view" hidden>
+      <p class="muted">You finished</p>
+      <h1 id="ps-rank"></h1>
+      <p id="ps-score"></p>
+    </section>
+
+    <p id="status" class="status">Connecting…</p>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/player.js"></script>
+</body>
+</html>
