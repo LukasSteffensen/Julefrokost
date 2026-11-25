@@ -19,7 +19,7 @@
       <h1>Julefrokostspillet</h1>
       <h2 id="count" class="muted">Venter på spillere…</h2>
       <ul id="players" class="players"></ul>
-      <div class="host-actions">
+      <div class="host-actions admin-only">
         <button id="start-quiz" type="button">Start quiz</button>
         <!-- Disabled until quotes.json has real quotes; also listed in DISABLED_ROUNDS in server.js -->
         <button id="start-quotes" type="button" hidden>Start citater</button>
@@ -29,6 +29,7 @@
         <button id="reset-scores" class="quiet" type="button">Nulstil point</button>
       </div>
       <p id="host-error" class="error" hidden></p>
+      <p class="muted not-admin-hint">Spillederen styrer spillet fra sin telefon.</p>
     </section>
   </main>
 
@@ -40,7 +41,7 @@
     <ol id="q-options" class="options"></ol>
     <div class="stage-footer">
       <p id="q-status" class="muted"></p>
-      <button id="next" type="button">Næste</button>
+      <button id="next" class="admin-only" type="button">Næste</button>
     </div>
   </main>
 
@@ -62,7 +63,7 @@
     </div>
     <div class="stage-footer">
       <p id="qt-status" class="muted"></p>
-      <button id="qt-next" type="button">Næste</button>
+      <button id="qt-next" class="admin-only" type="button">Næste</button>
     </div>
   </main>
 
@@ -87,7 +88,7 @@
     </div>
     <div class="stage-footer">
       <p id="ch-status" class="muted"></p>
-      <button id="ch-next" type="button">Næste</button>
+      <button id="ch-next" class="admin-only" type="button">Næste</button>
     </div>
   </main>
 
@@ -124,7 +125,7 @@
 
     <div class="stage-footer">
       <span></span>
-      <button id="tl-next" type="button">Fortsæt</button>
+      <button id="tl-next" class="admin-only" type="button">Fortsæt</button>
     </div>
   </main>
 
@@ -166,7 +167,7 @@
 
     <div class="stage-footer">
       <p id="bf-status" class="muted"></p>
-      <button id="bf-next" type="button">Fortsæt</button>
+      <button id="bf-next" class="admin-only" type="button">Fortsæt</button>
     </div>
   </main>
 
@@ -176,9 +177,12 @@
     <ol id="scores" class="scores"></ol>
     <div class="stage-footer">
       <span></span>
-      <button id="to-lobby" type="button">Tilbage til lobbyen</button>
+      <button id="to-lobby" class="admin-only" type="button">Tilbage til lobbyen</button>
     </div>
   </main>
+
+  <!-- Controls on this screen are hidden until unlocked with the admin PIN -->
+  <button id="unlock" class="quiet unlock" type="button">🔒 Styr herfra</button>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/host.js"></script>

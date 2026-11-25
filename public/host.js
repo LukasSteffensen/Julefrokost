@@ -13,7 +13,38 @@ fetch('/api/join-info')
     $('join-url').textContent = url.replace(/^https?:\/\//, '');
   });
 
-socket.on('connect', () => socket.emit('host:join'));
+// The TV only shows the game; the game master runs it from /admin on their phone.
+// Unlocking this screen with the admin PIN shows the controls here too.
+const PIN_KEY = 'julefrokost.adminPin';
+const pinStore = {
+  get() { try { return localStorage.getItem(PIN_KEY); } catch { return null; } },
+  set(v) { try { localStorage.setItem(PIN_KEY, v); } catch {} },
+  clear() { try { localStorage.removeItem(PIN_KEY); } catch {} },
+};
+let isAdmin = false;
+
+function unlock(pin, quiet) {
+  socket.emit('admin:login', pin, (res) => {
+    isAdmin = res.ok;
+    document.body.classList.toggle('is-admin', isAdmin);
+    if (res.ok) pinStore.set(pin);
+    else {
+      pinStore.clear();
+      if (!quiet) alert(res.reason === 'paused' ? 'For mange forkerte forsøg. Vent et minut.' : 'Forkert PIN');
+    }
+  });
+}
+
+socket.on('connect', () => {
+  socket.emit('host:join');
+  const pin = pinStore.get();
+  if (pin) unlock(pin, true);
+});
+
+$('unlock').addEventListener('click', () => {
+  const pin = prompt("Admin-PIN (står i vinduet på pc'en og i admin-pin.txt):");
+  if (pin && pin.trim()) unlock(pin.trim(), false);
+});
 
 socket.on('state', (state) => {
   const inQuiz = state.phase === 'question' || state.phase === 'reveal';
@@ -56,6 +87,7 @@ function renderLobby(state) {
 
       const kick = document.createElement('button');
       kick.type = 'button';
+      kick.className = 'admin-only';
       kick.textContent = '✕';
       kick.title = `Fjern ${p.name}`;
       kick.addEventListener('click', () => socket.emit('host:kick', p.id));
@@ -507,7 +539,7 @@ $('tl-next').addEventListener('click', () => socket.emit('host:next'));
 // Space / Enter / right arrow also move the round forward.
 document.addEventListener('keydown', (e) => {
   const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view', 'friends-view'].some((id) => !$(id).hidden);
-  if (!playing || e.target.closest('button')) return;
+  if (!isAdmin || !playing || e.target.closest('button')) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();
     socket.emit('host:next');

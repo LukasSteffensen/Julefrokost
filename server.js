@@ -1,10 +1,12 @@
 // Party game server.
 // - Shared screen (TV/laptop):  http://localhost:3000/host
+// - Game master's phone:        http://localhost:3000/admin (needs the admin PIN)
 // - Phones:                     the address shown as a QR code on the shared screen
 //
 // The server owns all game state. Phones and the shared screen only send
 // inputs and render whatever state the server broadcasts.
 
+const fs = require('fs');
 const express = require('express');
 const http = require('http');
 const os = require('os');
@@ -22,6 +24,26 @@ const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
 const PUBLIC_URL = process.env.PUBLIC_URL || '';
 const MAX_NAME_LENGTH = 16;
+const PIN_FILE = path.join(__dirname, 'admin-pin.txt');
+const MAX_FAILED_LOGINS = 10; // wrong PINs in a row (from anyone) before logins pause
+const LOGIN_PAUSE_MS = 60_000;
+
+// Controlling the game needs a PIN, because the game can be reached from the
+// internet. It comes from ADMIN_PIN, or admin-pin.txt, which is created with a
+// random PIN on the first start and then kept, so it survives restarts.
+function loadAdminPin() {
+  if (process.env.ADMIN_PIN) return String(process.env.ADMIN_PIN).trim();
+  try {
+    const saved = fs.readFileSync(PIN_FILE, 'utf8').trim();
+    if (saved) return saved;
+  } catch {}
+  const pin = String(crypto.randomInt(100000, 1000000));
+  fs.writeFileSync(PIN_FILE, `${pin}\n`);
+  return pin;
+}
+const ADMIN_PIN = loadAdminPin();
+let failedLogins = 0;
+let loginsPausedUntil = 0;
 
 const app = express();
 const server = http.createServer(app);
@@ -32,6 +54,7 @@ const io = new Server(server, {
 const PUBLIC_DIR = path.join(__dirname, 'public');
 app.use(express.static(PUBLIC_DIR));
 app.get('/host', (req, res) => res.sendFile('host.html', { root: PUBLIC_DIR }));
+app.get('/admin', (req, res) => res.sendFile('admin.html', { root: PUBLIC_DIR }));
 
 // ---------------------------------------------------------------------------
 // Game state
@@ -59,6 +82,7 @@ const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder
 function publicState() {
   return {
     phase: game.phase,
+    availableRounds: Object.keys(rounds).filter((name) => !DISABLED_ROUNDS.has(name)),
     players: [...game.players.values()].map(({ id, name, score, connected }) => ({
       id,
       name,
@@ -135,12 +159,37 @@ app.get('/api/join-info', async (req, res) => {
 
 io.on('connection', (socket) => {
   // --- Shared screen ---
+  // Anyone may watch (the TV); only a socket that gave the admin PIN may control.
   socket.on('host:join', () => {
     socket.join('hosts');
     socket.emit('state', publicState());
   });
 
-  socket.on('host:kick', (playerId) => {
+  socket.on('admin:login', (pin, reply) => {
+    if (typeof reply !== 'function') return;
+    if (Date.now() < loginsPausedUntil) return reply({ ok: false, reason: 'paused' });
+    if (String(pin ?? '').trim() !== ADMIN_PIN) {
+      failedLogins += 1;
+      if (failedLogins >= MAX_FAILED_LOGINS) {
+        failedLogins = 0;
+        loginsPausedUntil = Date.now() + LOGIN_PAUSE_MS;
+      }
+      return reply({ ok: false, reason: 'wrong' });
+    }
+    failedLogins = 0;
+    socket.data.admin = true;
+    socket.join('hosts');
+    reply({ ok: true });
+    socket.emit('state', publicState());
+  });
+
+  // Every control command goes through this: ignored unless the PIN was given.
+  const onAdmin = (event, handler) =>
+    socket.on(event, (...args) => {
+      if (socket.data.admin) handler(...args);
+    });
+
+  onAdmin('host:kick', (playerId) => {
     const player = game.players.get(playerId);
     if (!player) return;
     game.players.delete(playerId);
@@ -148,7 +197,7 @@ io.on('connection', (socket) => {
     sendState();
   });
 
-  socket.on('host:start-round', (name, reply) => {
+  onAdmin('host:start-round', (name, reply) => {
     if (game.phase !== 'lobby' || !Object.hasOwn(rounds, name) || DISABLED_ROUNDS.has(name)) return;
     try {
       rounds[name].start();
@@ -159,17 +208,17 @@ io.on('connection', (socket) => {
   });
 
   // Each round only reacts while one of its own phases is active.
-  socket.on('host:next', () => {
+  onAdmin('host:next', () => {
     for (const round of Object.values(rounds)) round.next();
   });
 
-  socket.on('host:to-lobby', () => {
+  onAdmin('host:to-lobby', () => {
     for (const round of Object.values(rounds)) round.stop();
     game.phase = 'lobby';
     sendState();
   });
 
-  socket.on('host:reset-scores', () => {
+  onAdmin('host:reset-scores', () => {
     for (const p of game.players.values()) p.score = 0;
     sendState();
   });
@@ -256,6 +305,7 @@ io.on('connection', (socket) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log('');
   console.log(`Fælles skærm:  http://localhost:${PORT}/host`);
+  console.log(`Styring:       http://localhost:${PORT}/admin   (admin-PIN: ${ADMIN_PIN})`);
   if (PUBLIC_URL) {
     console.log(`Telefoner:     ${PUBLIC_URL}`);
   } else {

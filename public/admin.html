@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12241c">
+  <title>Julefrokostspillet – Styring</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="phone admin">
+    <!-- Unlock with the admin PIN (shown in the console on the pc, and in admin-pin.txt) -->
+    <form id="login-view" hidden>
+      <h1>Styring</h1>
+      <p class="muted">Skriv admin-PIN'en. Den står i vinduet på pc'en og i filen admin-pin.txt.</p>
+      <input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" required>
+      <button type="submit">Lås op</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+
+    <!-- The control panel -->
+    <section id="panel-view" class="admin-panel" hidden>
+      <header class="admin-now">
+        <p id="ad-round" class="kicker"></p>
+        <h1 id="ad-title"></h1>
+        <p id="ad-detail" class="muted"></p>
+        <p id="ad-timer" class="admin-timer"></p>
+      </header>
+
+      <button id="ad-next" class="big" type="button"></button>
+
+      <div id="ad-start" class="admin-start"></div>
+      <p id="ad-error" class="error" hidden></p>
+
+      <section class="admin-section">
+        <h2 id="ad-count"></h2>
+        <ul id="ad-players" class="admin-players"></ul>
+      </section>
+
+      <section class="admin-section admin-tools">
+        <button id="ad-lobby" class="secondary" type="button">Tilbage til lobbyen</button>
+        <button id="ad-reset" class="secondary" type="button">Nulstil point</button>
+        <p class="muted admin-link">Deltagerlink: <b id="ad-url"></b></p>
+        <button id="ad-logout" class="quiet" type="button">Log ud af styringen</button>
+      </section>
+    </section>
+
+    <p id="status" class="status">Forbinder…</p>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

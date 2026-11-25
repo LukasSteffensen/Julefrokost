@@ -711,3 +711,35 @@ button.quiet { background: transparent; color: var(--muted); font-weight: 500; p
 .my-answers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .my-answers li { padding: 6px 12px; border-radius: 999px; background: var(--panel); font-size: 15px; }
 .my-answers li.shared { background: var(--gold); color: #111; font-weight: 700; }
+
+/* ---------- Game master's phone (/admin) ---------- */
+
+.phone.admin { justify-content: flex-start; text-align: left; }
+.phone.admin #login-view { margin-top: 20vh; text-align: center; display: grid; gap: 18px; }
+.admin-panel { display: grid; gap: 18px; }
+.admin-now { background: var(--panel); border-radius: 18px; padding: 16px 18px; display: grid; gap: 6px; }
+.admin-now .kicker { font-size: 13px; }
+.phone.admin .admin-now h1 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.admin-timer { font-size: 22px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; min-height: 0; }
+.admin-timer:empty { display: none; }
+.phone.admin .big { font-size: 26px; padding: 30px 20px; }
+.phone.admin button:disabled { opacity: 0.5; }
+.admin-start { display: grid; gap: 10px; }
+.phone.admin button.secondary { background: var(--panel); color: var(--text); }
+.admin-section { display: grid; gap: 10px; }
+.admin-section h2 { font-size: 16px; color: var(--muted); font-weight: 600; }
+.admin-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.admin-players li { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 12px; padding: 4px 4px 4px 14px; }
+.admin-players li.offline { opacity: 0.45; }
+.admin-player-name { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.admin-player-score { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.phone.admin .admin-players button { width: auto; font-size: 18px; padding: 8px 14px; }
+.admin-tools { margin-top: 12px; }
+.admin-link { font-size: 14px; overflow-wrap: anywhere; }
+
+/* ---------- Shared screen: controls only once unlocked with the PIN ---------- */
+
+body:not(.is-admin) .admin-only { display: none !important; }
+body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
+.unlock { position: fixed; right: 12px; bottom: 12px; font-size: 14px; opacity: 0.5; }
+.unlock:hover { opacity: 1; }
