@@ -3,11 +3,14 @@
 //
 //   "speed"  Everyone types as many guesses as they can before the time runs
 //            out. The first player to find an entry claims it.
-//   "teams"  Random teams of three take turns. In the first half every team
-//            tries to name the TOP of the list; in the second half the BOTTOM.
-//            The closer to that end, the more points. A guess that isn't on
-//            the list at all gives nothing.
-//   "turns"  Like "teams", but every player is on their own.
+//   "teams"  Random teams of three take turns. Every team gets three tries at
+//            naming the TOP of the list: the closer to #1, the more points. A
+//            guess that isn't on the list at all gives nothing. Close spellings
+//            and partial titles count, so nobody loses points to a typo.
+//   "turns"  Like "teams", but every player is on their own. The player with the
+//            lowest score goes first, so whoever is behind gets the first pick.
+//
+// Team lists are switched off for now: a list marked "teams" is played as "turns".
 //
 // Phases it drives, per list. The host moves on from every screen marked *.
 //   'toplist-intro'*   the rules of this list
@@ -19,10 +22,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { normalize, editDistance } = require('./text');
+const { normalize, editDistance, typoDistance } = require('./text');
 
 const LISTS_FILE = path.join(__dirname, '..', 'toplists.json');
 const MODES = ['speed', 'teams', 'turns'];
+const TEAMS_ENABLED = false; // set to true to bring the team lists back
 const MAX_GUESS_LENGTH = 60;
 
 // Speed lists
@@ -32,11 +36,11 @@ const SPEED_POINTS_PER_RANK = 3; // further down the list = harder to think of =
 
 // Turn-based lists
 const TEAM_SIZE = 3;
-const GUESSES_PER_HALF = 2; // each team gets this many tries at the top, then at the bottom
+const GUESSES_PER_SIDE = 3; // each player (or team) gets this many tries at the top
 const TURN_TIME_MS = 45_000;
 const RESULT_TIME_MS = 7_000; // the result stays up this long, unless the host skips ahead
-const MIN_POINTS = 100; // on the list, but at the wrong end
-const MAX_POINTS = 1000; // exactly #1 (top) or exactly last (bottom)
+const MIN_POINTS = 100; // on the list, but at the very bottom
+const MAX_POINTS = 1000; // exactly #1
 const TEAM_NAMES = [
   'Nisserne', 'Rensdyrene', 'Julebukkene', 'Snemændene', 'Pebernødderne', 'Risengrødene',
   'Gløggerne', 'Flæskestegene', 'Brunkagerne', 'Julestjernerne', 'Mandelgaverne', 'Æbleskiverne',
@@ -74,7 +78,7 @@ function loadLists() {
     lists.push({
       title: list.title,
       prompt: typeof list.prompt === 'string' ? list.prompt : '',
-      mode: MODES.includes(list.mode) ? list.mode : 'speed',
+      mode: !MODES.includes(list.mode) ? 'speed' : list.mode === 'teams' && !TEAMS_ENABLED ? 'turns' : list.mode,
       strict: list.strict === true, // true: no typos forgiven (Sofia is not Sofie)
       entries,
     });
@@ -83,17 +87,48 @@ function loadLists() {
 }
 
 // Every entry the guess could mean, best ranked first. Several entries can share
-// a name (two films called "Julefrokosten"). An exact match always wins. Unless
-// the list is strict, typos are forgiven (one for 5+ letters, two for 10+) when
-// they point at a single entry.
+// a name (two songs with the same title). An exact match always wins.
+//   strict lists:  exact spelling only (Sofia is not Sofie).
+//   speed lists:   a typo is forgiven (one for 5+ letters, two for 10+) when it
+//                  points at a single entry.
+//   turn lists:    forgiving, because a misspelling shouldn't cost a turn. See closeness().
 function findEntries(list, guess) {
   const g = normalize(guess);
   if (!g) return [];
   const exact = list.entries.filter((e) => e.keys.includes(g));
-  if (exact.length || list.strict || g.length < 5) return exact;
+  if (exact.length || list.strict) return exact;
+  if (list.mode !== 'speed') {
+    let best = Infinity;
+    let found = [];
+    for (const e of list.entries) {
+      const score = Math.min(...e.keys.map((k) => closeness(g, k)));
+      if (score < best) [best, found] = [score, [e]];
+      else if (score === best && score < Infinity) found.push(e);
+    }
+    return found;
+  }
+  if (g.length < 5) return [];
   const allowed = g.length >= 10 ? 2 : 1;
   const close = list.entries.filter((e) => e.keys.some((k) => k.length >= 5 && editDistance(g, k) <= allowed));
   return close.length === 1 ? close : [];
+}
+
+// How far a guess is from a title (lower is closer), or Infinity if it is too far.
+//   typos:          about one per four letters, a swap counts as one ("Jingel bels", "Fairytail of New York")
+//   spaces:         "Jul det cool" = "Juldetcool", "Søren Banjo Mus" = "Søren Banjomus"
+//   start of title: "All I want for Christmas" or "Fairytale" for longer titles,
+//                   as long as the guess is at least 5 letters and 40% of the title.
+const squash = (s) => s.replaceAll(' ', '');
+function closeness(guess, key) {
+  const g = squash(guess);
+  const k = squash(key);
+  const allowed = Math.min(Math.floor(k.length / 4), 3);
+  const full = typoDistance(g, k);
+  if (full <= allowed) return full / Math.max(k.length, 1);
+  if (g.length < 5 || g.length < k.length * 0.4) return Infinity;
+  const start = typoDistance(g, k.slice(0, g.length));
+  if (start <= Math.min(Math.floor(g.length / 4), 3)) return 1 + start / g.length;
+  return Infinity;
 }
 
 function shuffle(items) {
@@ -123,7 +158,7 @@ function createToplist(game, sendState) {
   let index = -1;
   let teams = null; // made when the first "teams" list starts, then kept for the later ones
   let sides = []; // who takes the turns on the current list: the teams, or every player alone
-  let turns = []; // [{ side, stage: 'top' | 'bottom' }]
+  let turns = []; // [{ side }], one per guess
   let turnIndex = -1;
   let claims = new Map(); // rank -> the side that found it
   let gained = new Map(); // playerId -> points on this list
@@ -193,13 +228,14 @@ function createToplist(game, sendState) {
       }
       sides = teams;
     } else {
-      sides = shuffle(connected()).map((p) => ({ name: null, memberIds: [p.id] }));
+      // Lowest score first; a tie is settled at random.
+      sides = shuffle(connected())
+        .sort((a, b) => a.score - b.score)
+        .map((p) => ({ name: null, memberIds: [p.id] }));
     }
-    // First half: everyone aims for the top. Second half: the bottom, in reverse
-    // order, so whoever had to go last gets to go first.
-    const order = shuffle(sides);
-    for (let i = 0; i < GUESSES_PER_HALF; i++) turns.push(...order.map((side) => ({ side, stage: 'top' })));
-    for (let i = 0; i < GUESSES_PER_HALF; i++) turns.push(...[...order].reverse().map((side) => ({ side, stage: 'bottom' })));
+    // Everyone aims for the top, round after round in the same order.
+    const order = mode === 'turns' ? sides : shuffle(sides);
+    for (let i = 0; i < GUESSES_PER_SIDE; i++) turns.push(...order.map((side) => ({ side })));
     if (freshTeams) {
       // Give everyone a moment to find their team before the first turn.
       game.phase = 'toplist-teams';
@@ -280,10 +316,9 @@ function createToplist(game, sendState) {
     sendState();
   }
 
-  function pointsFor(rank, stage) {
+  function pointsFor(rank) {
     const last = current().entries.length;
-    const closeness = stage === 'top' ? (last - rank) / (last - 1) : (rank - 1) / (last - 1);
-    return Math.round(MIN_POINTS + (MAX_POINTS - MIN_POINTS) * closeness);
+    return Math.round(MIN_POINTS + ((MAX_POINTS - MIN_POINTS) * (last - rank)) / (last - 1));
   }
 
   function turnGuess(playerId, text) {
@@ -295,23 +330,22 @@ function createToplist(game, sendState) {
       sendState();
       return;
     }
-    // Aiming for the bottom, the lowest entry with that name is the kindest reading.
-    finishTurn(text, (turn().stage === 'top' ? free[0] : free.at(-1)) ?? null);
+    finishTurn(text, free[0] ?? null); // the best ranked reading of the guess
   }
 
   // text === null means the timer ran out.
   function finishTurn(text, entry) {
     if (game.phase !== 'toplist-turn') return;
     clearTimeout(timer);
-    const { side, stage } = turn();
-    const points = entry ? pointsFor(entry.rank, stage) : 0;
+    const { side } = turn();
+    const points = entry ? pointsFor(entry.rank) : 0;
     if (entry) {
       claims.set(entry.rank, side);
       award(side, points, entry.rank);
     }
     result = {
       by: sideLabel(side),
-      stage,
+      guess: text, // what was typed, in case the list spells it differently
       timedOut: text === null,
       text: entry ? entry.name : text,
       rank: entry ? entry.rank : null,
@@ -357,13 +391,12 @@ function createToplist(game, sendState) {
       rules: {
         speedSeconds: SPEED_TIME_MS / 1000,
         turnSeconds: TURN_TIME_MS / 1000,
-        guessesPerHalf: GUESSES_PER_HALF,
+        guessesPerSide: GUESSES_PER_SIDE,
         teamSize: TEAM_SIZE,
         maxPoints: MAX_POINTS,
       },
       turnNumber: turnIndex + 1,
       turnCount: turns.length,
-      stage: t?.stage ?? null,
       turnBy: t ? sideLabel(t.side) : null,
       turnIds: t ? t.side.memberIds : [],
       sides: sides.map((side) => ({

@@ -2,7 +2,7 @@
 const socket = io();
 const STORAGE_KEY = 'julefrokost.playerId';
 const LETTERS = ['A', 'B', 'C', 'D'];
-const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'reveal', 'scoreboard'];
+const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'friends', 'reveal', 'scoreboard'];
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $('status');
@@ -73,6 +73,7 @@ socket.on('state', (state) => {
     renderReveal(me, state.you.quote.result, state.quote.reveal.answer);
   } else if (state.phase.startsWith('challenge-')) renderChallenge(state, me);
   else if (state.phase.startsWith('toplist')) renderToplist(state, me);
+  else if (state.phase.startsWith('friends-')) renderFriends(state, me);
   else if (state.phase === 'scoreboard') renderScoreboard(state, me);
   else show('lobby');
 });
@@ -194,7 +195,6 @@ function renderToplist(state, me) {
   const teamScreen = state.phase === 'toplist-teams';
   const waiting = intro || teamScreen;
   const myTurn = !waiting && !t.revealed && (speed || (!r && t.turnIds.includes(me.id)));
-  const end = t.stage === 'top' ? 'TOPPEN' : 'BUNDEN';
   speedList = speed;
 
   const turnKey = `${t.index}/${t.turnNumber}`;
@@ -238,15 +238,15 @@ function renderToplist(state, me) {
     points = r.points ? `+${r.points}` : '';
     sub = r.points ? `til ${r.by}` : '';
   } else if (myTurn) {
-    title = `${mine.team ? 'Jeres tur' : 'Din tur'}! Nævn noget tæt på ${end} af listen`;
+    title = `${mine.team ? 'Jeres tur' : 'Din tur'}! Nævn noget tæt på TOPPEN af listen`;
     sub = fb
       ? `${fb.text} er allerede taget af ${fb.by}. Prøv et andet!`
       : mine.teammates.length
         ? `Bliv enig med ${mine.teammates.join(' og ')}. Det første svar, der sendes, tæller.`
-        : `Tættere på nr. ${t.stage === 'top' ? 1 : t.slots.length} = flere point`;
+        : 'Tættere på nr. 1 = flere point. Stavefejl gør ikke noget.';
   } else {
     title = `${t.turnBy} gætter…`;
-    sub = `De går efter ${end.toLowerCase()} af listen`;
+    sub = 'De går efter toppen af listen';
   }
   if ($('pl-title').textContent !== title) {
     $('pl-title').classList.remove('swap');
@@ -257,6 +257,71 @@ function renderToplist(state, me) {
   $('pl-points').textContent = points;
   $('pl-sub').textContent = sub;
   show('toplist');
+}
+
+let seenMatch = null; // the latest match this phone has already buzzed for
+
+function renderFriends(state, me) {
+  const f = state.friends;
+  const mine = state.you.friends;
+  const intro = state.phase === 'friends-intro';
+  const playing = state.phase === 'friends-play';
+  const done = state.phase === 'friends-result';
+  const fb = mine.feedback;
+  const lm = mine.lastMatch;
+
+  $('pf-meta').textContent = 'Bedste venner';
+  $('pf-input').hidden = !playing;
+  $('pf-send').hidden = !playing;
+  $('pf-points').hidden = !done;
+
+  let title = f.prompt;
+  let match = '';
+  let sub = '';
+  if (intro) {
+    sub = 'Se reglerne på den store skærm. Når uret starter, skriver du så mange svar, du kan.';
+    seenMatch = null;
+  } else if (playing) {
+    if (lm) match = `💞 Match med ${lm.name}: “${lm.text}”`;
+    const stats = `${mine.answers.length} svar · ${mine.matches} ${mine.matches === 1 ? 'match' : 'matches'} · +${mine.gained}`;
+    sub = fb?.status === 'repeat' ? `Du har allerede skrevet “${fb.text}”`
+      : fb?.status === 'short' ? 'Svaret skal være mindst to tegn langt'
+      : fb?.status === 'full' ? 'Du har skrevet rigtig mange svar. Nu må de andre indhente dig!'
+      : fb?.status === 'saved' ? `“${fb.text}” er gemt · ${stats}`
+      : stats;
+  } else if (done) {
+    const best = mine.best;
+    title = mine.isBest ? 'I er aftenens bedste venner! 💞'
+      : best?.friendId ? `Din bedste ven er ${best.friendName} 💞`
+      : 'Ingen fælles svar denne gang 🥲';
+    match = best?.friendId ? best.words.map((w) => `“${w}”`).join(' · ') : '';
+    $('pf-points').textContent = `+${mine.gained}`;
+    sub = best?.friendId
+      ? `${best.strength} fælles svar · Dine point: ${me.score}`
+      : `Dine point: ${me.score}`;
+  }
+
+  // Buzz and bounce whenever someone writes the same as you.
+  if (playing && lm && seenMatch !== null && lm.seq !== seenMatch) {
+    if (navigator.vibrate) navigator.vibrate([40, 30, 80]);
+    $('pf-match').classList.remove('pop');
+    void $('pf-match').offsetWidth;
+    $('pf-match').classList.add('pop');
+  }
+  if (playing) seenMatch = lm?.seq ?? 0;
+
+  $('pf-title').textContent = title;
+  $('pf-match').textContent = match;
+  $('pf-sub').textContent = sub;
+  $('pf-answers').replaceChildren(
+    ...(intro ? [] : mine.answers.slice(0, 15)).map((a) => { // the newest few is enough
+      const li = document.createElement('li');
+      li.textContent = a.with.length ? `${a.text} 💞 ${a.with.join(', ')}` : a.text;
+      if (a.with.length) li.className = 'shared';
+      return li;
+    })
+  );
+  show('friends');
 }
 
 function renderReveal(me, result, answerText) {
@@ -300,6 +365,15 @@ $('toplist-view').addEventListener('submit', (e) => {
     $('pl-input').value = '';
     $('pl-input').focus();
   } else if (navigator.vibrate) navigator.vibrate(30);
+});
+
+$('friends-view').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('pf-input').value.trim();
+  if (!text) return;
+  socket.emit('player:friends-answer', text);
+  $('pf-input').value = '';
+  $('pf-input').focus(); // keep the keyboard up for the next answer
 });
 
 $('pc-form').addEventListener('submit', (e) => {

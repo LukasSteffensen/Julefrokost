@@ -67,6 +67,18 @@
       <p id="pl-sub" class="muted"></p>
     </form>
 
+    <!-- Best friends: type as many answers as you can -->
+    <form id="friends-view" hidden>
+      <p id="pf-meta" class="muted"></p>
+      <h2 id="pf-title"></h2>
+      <input id="pf-input" minlength="2" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dit svar" required>
+      <button id="pf-send" type="submit">Send</button>
+      <p id="pf-match" class="match"></p>
+      <p id="pf-points" class="points" hidden></p>
+      <p id="pf-sub" class="muted"></p>
+      <ul id="pf-answers" class="my-answers"></ul>
+    </form>
+
     <!-- Result of the question / quote -->
     <section id="reveal-view" hidden>
       <h1 id="pr-verdict"></h1>

@@ -25,6 +25,8 @@ socket.on('state', (state) => {
   $('challenge-view').hidden = !inChallenge;
   const inToplist = state.phase.startsWith('toplist');
   $('toplist-view').hidden = !inToplist;
+  const inFriends = state.phase.startsWith('friends-');
+  $('friends-view').hidden = !inFriends;
   $('scoreboard-view').hidden = state.phase !== 'scoreboard';
 
   if (state.phase === 'lobby') renderLobby(state);
@@ -32,7 +34,9 @@ socket.on('state', (state) => {
   else if (inQuote) renderQuote(state);
   else if (inChallenge) renderChallenge(state);
   else if (inToplist) renderToplist(state);
+  else if (inFriends) renderFriends(state);
   else if (state.phase === 'scoreboard') renderScoreboard(state);
+  if (!inFriends) stopArena();
 });
 
 // ---------- Lobby ----------
@@ -85,6 +89,7 @@ $('start-quiz').addEventListener('click', () => startRound('quiz'));
 $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
 $('start-toplist').addEventListener('click', () => startRound('toplist'));
+$('start-friends').addEventListener('click', () => startRound('friends'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
 
@@ -263,7 +268,7 @@ $('ch-next').addEventListener('click', () => socket.emit('host:next'));
 // ---------- Top list: guess the entries ----------
 
 let tlBoardKey = ''; // which list the rows on screen belong to
-let tlScrollKey = ''; // list + half: when it changes, the list jumps to its start (or end)
+let tlScrollKey = ''; // when the list changes, it jumps back to the start
 let tlLatest = null; // the entry the list last scrolled to
 let tlHeadline = '';
 
@@ -315,9 +320,9 @@ function renderToplistIntro(t) {
     kicker = alone ? 'Turrunde · alle mod alle' : `Holdrunde · hold på ${rules.teamSize}`;
     const who = alone ? 'Hver spiller' : 'Hvert hold';
     steps = [
-      ['📜', `En liste med ${n} svar er skjult på skærmen`, alone ? 'I skiftes til at gætte, hvad der står på den.' : 'Holdene skiftes til at gætte, hvad der står på den. Snak sammen, og lad så én af jer skrive svaret.'],
-      ['🔝', 'Første halvleg: gå efter TOPPEN', `${who} får ${rules.guessesPerHalf} gæt. Jo tættere på nr. 1, jo flere point (op til ${rules.maxPoints}).`],
-      ['🔻', 'Anden halvleg: gå efter BUNDEN', `${who} får ${rules.guessesPerHalf} gæt mere. Nu gælder det: jo tættere på nr. ${n}, jo flere point.`],
+      ['📜', `En liste med ${n} svar er skjult på skærmen`, alone ? 'I skiftes til at gætte, hvad der står på den. Den med færrest point starter.' : 'Holdene skiftes til at gætte, hvad der står på den. Snak sammen, og lad så én af jer skrive svaret.'],
+      ['🔝', 'Gå efter TOPPEN', `${who} får ${rules.guessesPerSide} gæt. Jo tættere på nr. 1, jo flere point (op til ${rules.maxPoints}).`],
+      ['✍️', 'Stavning er ligegyldig', 'Tæt på er godt nok. Stavefejl tæller, og ved lange titler er starten nok.'],
       ['❌', 'Ikke på listen? Ingen point', `I har ${rules.turnSeconds} sekunder pr. gæt. Svar, der allerede er på tavlen, kan ikke bruges igen.`],
     ];
   }
@@ -360,7 +365,6 @@ function renderToplistPlay(state) {
   const t = state.toplist;
   const r = t.result;
   const speed = t.mode === 'speed';
-  const top = t.stage === 'top';
   const running = !t.revealed && !r;
 
   $('tl-meta').textContent = `Kategori ${t.index + 1} af ${t.total} · ${t.title}`;
@@ -370,8 +374,8 @@ function renderToplistPlay(state) {
   if (t.revealed) goal = 'Hele listen';
   else if (speed) goal = 'Hurtigrunde';
   else {
-    goal = top ? '🔝 Første halvleg: gå efter TOPPEN' : '🔻 Anden halvleg: gå efter BUNDEN';
-    goalClass += top ? ' top' : ' bottom';
+    goal = '🔝 Gå efter TOPPEN';
+    goalClass += ' top';
   }
   $('tl-goal').textContent = goal;
   $('tl-goal').className = goalClass;
@@ -386,7 +390,7 @@ function renderToplistPlay(state) {
     detail = t.prompt;
   } else if (!r) {
     headline = `${t.turnBy}, det er ${t.mode === 'teams' ? 'jeres' : 'din'} tur`;
-    detail = `Nævn noget, ${t.mode === 'teams' ? 'I' : 'du'} tror ligger tæt på nr. ${top ? 1 : t.slots.length}`;
+    detail = `Nævn noget, ${t.mode === 'teams' ? 'I' : 'du'} tror ligger tæt på nr. 1`;
   } else if (r.timedOut) {
     headline = `${r.by} løb tør for tid`;
   } else if (r.rank === null) {
@@ -394,7 +398,7 @@ function renderToplistPlay(state) {
     detail = `Ingen point til ${r.by}`;
   } else {
     headline = `${r.text} er nr. ${r.rank}`;
-    detail = `+${r.points} til ${r.by}`;
+    detail = `+${r.points} til ${r.by}` + (spelledDifferently(r) ? ` · “${r.guess}” tæller` : '');
   }
   $('tl-title').textContent = headline;
   $('tl-result').textContent = detail;
@@ -431,6 +435,12 @@ function renderToplistPlay(state) {
 
   durationMs = t.durationMs;
   deadline = running ? performance.now() + t.remainingMs : 0;
+}
+
+// A close guess counts; show what was typed when it isn't quite the title.
+function spelledDifferently(r) {
+  const plain = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return !!r.guess && plain(r.guess) !== plain(r.text);
 }
 
 function speedLeaders(t) {
@@ -470,12 +480,11 @@ function renderToplistBoard(t) {
     li.children[2].textContent = slot.by ?? (t.revealed && slot.count !== null ? slot.count : '');
   });
 
-  // A new half (or a new list) starts where the action is: the top, or the very end.
-  const scrollKey = `${t.index}/${t.revealed ? 'reveal' : t.stage ?? 'speed'}`;
+  // A new list (or the reveal) starts at the top.
+  const scrollKey = `${t.index}/${t.revealed ? 'reveal' : 'play'}`;
   if (scrollKey !== tlScrollKey) {
     tlScrollKey = scrollKey;
-    const toEnd = t.stage === 'bottom' && !t.revealed;
-    board.scrollTo({ top: toEnd ? board.scrollHeight : 0, behavior: 'smooth' });
+    board.scrollTo({ top: 0, behavior: 'smooth' });
   }
   // Every new correct answer pulls the list to that row.
   if (t.latestRank !== tlLatest) {
@@ -497,13 +506,358 @@ $('tl-next').addEventListener('click', () => socket.emit('host:next'));
 
 // Space / Enter / right arrow also move the round forward.
 document.addEventListener('keydown', (e) => {
-  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view'].some((id) => !$(id).hidden);
+  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view', 'friends-view'].some((id) => !$(id).hidden);
   if (!playing || e.target.closest('button')) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();
     socket.emit('host:next');
   }
 });
+
+// ---------- Best friends: blobs that move closer when they think alike ----------
+
+const BLOB_COLORS = ['#d8433b', '#2f6fc8', '#2e8b57', '#b8860b', '#8e5bc0', '#c85a9a', '#1f9aa8', '#d9772b'];
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const arena = {
+  nodes: new Map(), // playerId -> { id, el, x, y, vx, vy, r }
+  links: new Map(), // "a|b" -> { a, b, strength, line, badge }
+  lastSeq: null, // matches up to here have already been celebrated
+  running: false,
+};
+let bfKey = '';
+
+function renderFriends(state) {
+  const f = state.friends;
+  const intro = state.phase === 'friends-intro';
+  const playing = state.phase === 'friends-play';
+  const done = state.phase === 'friends-result';
+
+  $('bf-intro').hidden = !intro;
+  $('bf-play').hidden = !playing;
+  $('bf-result').hidden = !done;
+
+  if (intro) renderFriendsIntro(f);
+  if (playing) renderFriendsPlay(state);
+  if (done) renderFriendsResult(state);
+
+  const total = Object.values(f.answerCounts).reduce((a, b) => a + b, 0);
+  const matches = f.links.reduce((a, l) => a + l.strength, 0);
+  $('bf-status').textContent = playing ? `${total} svar · ${matches} ${matches === 1 ? 'match' : 'matches'}` : '';
+  $('bf-next').textContent = intro ? 'Start uret' : playing ? 'Stop nu' : 'Vis stillingen';
+
+  durationMs = f.durationMs;
+  deadline = playing ? performance.now() + f.remainingMs : 0;
+}
+
+function renderFriendsIntro(f) {
+  const { rules } = f;
+  $('bf-intro-kicker').textContent = `Bedste venner · ${rules.seconds / 60} minutter`;
+  $('bf-intro-title').textContent = f.prompt;
+  const key = `intro/${f.prompt}`;
+  if (bfKey === key) return;
+  bfKey = key;
+  const steps = [
+    ['⏱️', `${rules.seconds / 60} minutter på uret`, 'Skriv så mange svar til kategorien, som du kan nå. Der er ingen grænse.'],
+    ['🤝', 'Skriv det samme som en anden', `Hver gang to af jer har skrevet det samme, får I begge ${rules.matchPoints} point.`],
+    ['🙈', 'Svarene er hemmelige', 'Skærmen viser kun, hvem der tænker ens, ikke hvad I skriver.'],
+    ['💞', 'Find din bedste ven', `Parret med flest fælles svar bliver aftenens bedste venner og får ${rules.bonus} point hver.`],
+  ];
+  $('bf-rules').replaceChildren(
+    ...steps.map(([icon, head, body], i) => {
+      const li = el('li', 'rule');
+      li.style.setProperty('--i', i);
+      const text = el('div');
+      text.append(el('h2', '', head), el('p', 'muted', body));
+      li.append(el('span', 'rule-icon', icon), text);
+      return li;
+    })
+  );
+}
+
+function colorFor(state, id) {
+  const i = state.players.findIndex((p) => p.id === id);
+  return BLOB_COLORS[(i < 0 ? 0 : i) % BLOB_COLORS.length];
+}
+
+function renderFriendsPlay(state) {
+  const f = state.friends;
+  $('bf-prompt').textContent = f.prompt;
+  bfKey = 'play';
+
+  const box = $('bf-arena');
+  const inGame = state.players.filter((p) => p.connected || f.answerCounts[p.id]);
+
+  // A blob per player. New players drop in somewhere on a ring around the middle.
+  for (const [id, node] of arena.nodes) {
+    if (inGame.some((p) => p.id === id)) continue;
+    node.el.remove();
+    arena.nodes.delete(id);
+  }
+  inGame.forEach((p, i) => {
+    let node = arena.nodes.get(p.id);
+    if (!node) {
+      const blob = el('div', 'blob');
+      blob.append(el('b', 'blob-name'), el('span', 'blob-count'));
+      blob.style.setProperty('--wobble-delay', `${-Math.random() * 6}s`);
+      box.append(blob);
+      // Placed on the first frame where the arena has a size (it may still be hidden now).
+      const angle = (i / Math.max(inGame.length, 1)) * Math.PI * 2 + Math.random() * 0.3;
+      node = { id: p.id, el: blob, angle, x: null, y: null, vx: 0, vy: 0, r: 0, count: 0 };
+      arena.nodes.set(p.id, node);
+    }
+    const count = f.answerCounts[p.id] ?? 0;
+    node.count = count;
+    node.el.style.setProperty('--c', colorFor(state, p.id));
+    node.el.classList.toggle('offline', !p.connected);
+    node.el.children[0].textContent = p.name;
+    node.el.children[1].textContent = `${count} svar`;
+  });
+
+  // A line between every pair that has something in common: the more, the thicker.
+  for (const l of f.links) {
+    const key = `${l.a}|${l.b}`;
+    let link = arena.links.get(key);
+    if (!link) {
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.classList.add('link');
+      $('bf-lines').append(line);
+      const badge = el('span', 'link-badge');
+      box.append(badge);
+      link = { a: l.a, b: l.b, strength: 0, line, badge };
+      arena.links.set(key, link);
+    }
+    link.strength = l.strength;
+    link.line.style.strokeWidth = `${Math.min(3 + l.strength * 3, 26)}px`;
+    link.badge.textContent = `💞 ${l.strength}`;
+  }
+  for (const [key, link] of arena.links) {
+    if (arena.nodes.has(link.a) && arena.nodes.has(link.b)) continue;
+    link.line.remove();
+    link.badge.remove();
+    arena.links.delete(key);
+  }
+
+  // Who is closest right now: a hint of who might win.
+  const top = [...f.links].sort((a, b) => b.strength - a.strength)[0];
+  const name = (id) => state.players.find((p) => p.id === id)?.name ?? '?';
+  $('bf-leader').textContent = top ? `Tættest lige nu: ${name(top.a)} & ${name(top.b)}` : 'Ingen har tænkt ens endnu…';
+  for (const link of arena.links.values()) link.line.classList.toggle('leading', !!top && link.a === top.a && link.b === top.b);
+
+  // Celebrate every match since the last update (but not old ones after a reload).
+  const newest = f.events.at(-1)?.seq ?? 0;
+  if (arena.lastSeq === null) arena.lastSeq = newest;
+  for (const e of f.events) if (e.seq > arena.lastSeq) celebrate(e, name);
+  arena.lastSeq = newest;
+
+  startArena();
+}
+
+function celebrate(e, name) {
+  const a = arena.nodes.get(e.a);
+  const b = arena.nodes.get(e.b);
+  if (!a || !b || a.x === null || b.x === null) return;
+  for (const node of [a, b]) restartClass(node.el, 'matched');
+  const link = arena.links.get(`${e.a}|${e.b}`) ?? arena.links.get(`${e.b}|${e.a}`);
+  if (link) {
+    restartClass(link.line, 'flash');
+    restartClass(link.badge, 'bump');
+  }
+  // Give the pair a little tug towards each other right away.
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = Math.hypot(dx, dy) || 1;
+  a.vx += (dx / d) * 8; a.vy += (dy / d) * 8;
+  b.vx -= (dx / d) * 8; b.vy -= (dy / d) * 8;
+
+  const box = $('bf-arena');
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const toast = el('span', 'match-toast', `${name(e.a)} + ${name(e.b)}`);
+  toast.style.left = `${mx}px`;
+  toast.style.top = `${my}px`;
+  box.append(toast);
+  setTimeout(() => toast.remove(), 1800);
+  for (let i = 0; i < 8; i++) {
+    const heart = el('span', 'heart', ['💞', '❤️', '💖', '✨'][i % 4]);
+    heart.style.left = `${mx}px`;
+    heart.style.top = `${my}px`;
+    heart.style.setProperty('--dx', `${(Math.random() - 0.5) * 240}px`);
+    heart.style.setProperty('--dy', `${-70 - Math.random() * 150}px`);
+    heart.style.animationDelay = `${i * 0.05}s`;
+    box.append(heart);
+    setTimeout(() => heart.remove(), 1800);
+  }
+}
+
+function restartClass(node, name) {
+  node.classList.remove(name);
+  void node.getBoundingClientRect();
+  node.classList.add(name);
+}
+
+function startArena() {
+  if (arena.running) return;
+  arena.running = true;
+  requestAnimationFrame(stepArena);
+}
+
+function stopArena() {
+  if (!arena.running && arena.nodes.size === 0) return;
+  arena.running = false;
+  arena.lastSeq = null;
+  for (const node of arena.nodes.values()) node.el.remove();
+  for (const link of arena.links.values()) { link.line.remove(); link.badge.remove(); }
+  arena.nodes.clear();
+  arena.links.clear();
+}
+
+// A small force layout: everyone pushes everyone away, shared answers pull
+// pairs together, and a soft pull keeps the whole group on screen.
+function stepArena() {
+  if (!arena.running) return;
+  const box = $('bf-arena');
+  const W = box.clientWidth;
+  const H = box.clientHeight;
+  const nodes = [...arena.nodes.values()];
+  if (W && H && nodes.length) {
+    const k = Math.sqrt((W * H) / Math.max(nodes.length, 2)) * 0.5;
+    // More answers, bigger blob. Sized to the arena, so it works on any screen.
+    const scale = Math.min(1, Math.min(W, H * 2) / 1300 + 0.3);
+    for (const n of nodes) {
+      const r = Math.round(Math.min(52 + n.count * 1.5, 90) * scale);
+      if (r !== n.r) {
+        n.r = r;
+        n.el.style.width = n.el.style.height = `${r * 2}px`;
+        n.el.style.setProperty('--size', `${r * 2}px`);
+      }
+      n.fx = 0;
+      n.fy = 0;
+      if (n.x !== null) continue;
+      n.x = W / 2 + Math.cos(n.angle) * W * 0.3;
+      n.y = H / 2 + Math.sin(n.angle) * H * 0.3;
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i];
+        const b = nodes[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d = Math.max(Math.hypot(dx, dy), 1);
+        const push = (k * k) / d;
+        a.fx += (dx / d) * push; a.fy += (dy / d) * push;
+        b.fx -= (dx / d) * push; b.fy -= (dy / d) * push;
+      }
+    }
+    // Shared answers are springs: the more a pair has in common, the shorter the spring.
+    for (const link of arena.links.values()) {
+      const a = arena.nodes.get(link.a);
+      const b = arena.nodes.get(link.b);
+      if (!a || !b) continue;
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const d = Math.max(Math.hypot(dx, dy), 1);
+      const rest = a.r + b.r + 24 + (k * 1.4) / (1 + link.strength);
+      if (d <= rest) continue;
+      const pull = (d - rest) * 0.9 * Math.sqrt(Math.min(link.strength, 9));
+      a.fx -= (dx / d) * pull; a.fy -= (dy / d) * pull;
+      b.fx += (dx / d) * pull; b.fy += (dy / d) * pull;
+    }
+    for (const n of nodes) {
+      // Pull towards the middle, stronger vertically because the arena is wide.
+      n.fx -= (n.x - W / 2) * (k / W) * 2.4;
+      n.fy -= (n.y - H / 2) * (k / H) * 2.4 * (W / H);
+      n.vx = (n.vx + n.fx * 0.002) * 0.86;
+      n.vy = (n.vy + n.fy * 0.002) * 0.86;
+      const speed = Math.hypot(n.vx, n.vy);
+      if (speed > 10) { n.vx *= 10 / speed; n.vy *= 10 / speed; }
+      n.x += n.vx;
+      n.y += n.vy;
+    }
+    // Blobs never overlap: nudge apart any pair that ended up too close.
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i];
+        const b = nodes[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d = Math.max(Math.hypot(dx, dy), 0.1);
+        const overlap = a.r + b.r + 10 - d;
+        if (overlap <= 0) continue;
+        a.x += (dx / d) * overlap * 0.5; a.y += (dy / d) * overlap * 0.5;
+        b.x -= (dx / d) * overlap * 0.5; b.y -= (dy / d) * overlap * 0.5;
+      }
+    }
+    for (const n of nodes) {
+      n.x = Math.min(Math.max(n.x, n.r), W - n.r);
+      n.y = Math.min(Math.max(n.y, n.r), H - n.r);
+      n.el.style.transform = `translate(${n.x - n.r}px, ${n.y - n.r}px)`;
+    }
+    $('bf-lines').setAttribute('viewBox', `0 0 ${W} ${H}`);
+    for (const link of arena.links.values()) {
+      const a = arena.nodes.get(link.a);
+      const b = arena.nodes.get(link.b);
+      if (!a || !b) continue;
+      link.line.setAttribute('x1', a.x); link.line.setAttribute('y1', a.y);
+      link.line.setAttribute('x2', b.x); link.line.setAttribute('y2', b.y);
+      // The badge sits in the gap between the two blobs; hidden when there is no room.
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const t = (a.r + (d - a.r - b.r) / 2) / d;
+      link.badge.style.left = `${a.x + (b.x - a.x) * t}px`;
+      link.badge.style.top = `${a.y + (b.y - a.y) * t}px`;
+      link.badge.hidden = d - a.r - b.r < 44;
+    }
+  }
+  requestAnimationFrame(stepArena);
+}
+
+function renderFriendsResult(state) {
+  const r = state.friends.result;
+  const key = `result/${state.friends.prompt}/${r.strongest.length}`;
+  if (bfKey === key) return; // don't restart the celebration on every update
+  bfKey = key;
+  stopArena();
+
+  const best = r.best;
+  const blob = (id, name) => {
+    const b = el('div', 'blob big');
+    b.style.setProperty('--c', colorFor(state, id));
+    b.append(el('b', 'blob-name', name));
+    return b;
+  };
+  if (best) {
+    $('bf-winners').replaceChildren(blob(best.a, best.aName), el('span', 'bf-heart', '💞'), blob(best.b, best.bName));
+    $('bf-best-line').textContent = `${best.strength} fælles svar · +${state.friends.rules.bonus} point hver`;
+  } else {
+    $('bf-winners').replaceChildren(el('span', 'bf-heart', '🥲'));
+    $('bf-best-line').textContent = 'Ingen tænkte ens denne gang!';
+  }
+  $('bf-shared').replaceChildren(
+    ...(best?.words ?? []).map((w, i) => {
+      const li = el('li', 'chip', w);
+      li.style.setProperty('--i', i);
+      return li;
+    })
+  );
+
+  $('bf-pairs').replaceChildren(
+    ...r.strongest.map((s, i) => {
+      const li = el('li', 'bf-pair' + (s.friendId ? '' : ' alone'));
+      li.style.setProperty('--i', i);
+      li.style.setProperty('--c', colorFor(state, s.id));
+      const head = el('div', 'bf-pair-head');
+      head.append(el('b', '', s.name));
+      if (s.friendId) {
+        head.append(el('span', 'bf-pair-heart', '💞'), el('b', '', s.friendName), el('span', 'bf-pair-n', s.strength));
+        li.append(head, el('p', 'muted', s.words.join(' · ')));
+      } else {
+        li.append(head, el('p', 'muted', 'Ingen fælles svar denne gang'));
+      }
+      return li;
+    })
+  );
+}
+
+$('bf-next').addEventListener('click', () => socket.emit('host:next'));
 
 // ---------- Scoreboard ----------
 

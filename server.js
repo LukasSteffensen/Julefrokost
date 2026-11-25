@@ -16,6 +16,7 @@ const { createQuiz } = require('./rounds/quiz');
 const { createQuotes } = require('./rounds/quotes');
 const { createChallenge } = require('./rounds/challenge');
 const { createToplist } = require('./rounds/toplist');
+const { createBestFriends } = require('./rounds/bestfriends');
 
 const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
@@ -40,6 +41,7 @@ const game = {
   // 'lobby' | 'scoreboard' | quiz: 'question', 'reveal' | quotes: 'quote', 'quote-reveal'
   // | challenge: 'challenge-write', 'challenge-vote', 'challenge-result'
   // | toplist: 'toplist-intro', 'toplist-teams', 'toplist-speed', 'toplist-turn', 'toplist-result', 'toplist-reveal'
+  // | best friends: 'friends-intro', 'friends-play', 'friends-result'
   phase: 'lobby',
   players: new Map(), // playerId -> { id, name, score, connected, socketId }
 };
@@ -49,7 +51,10 @@ const quiz = createQuiz(game, sendState);
 const quotes = createQuotes(game, sendState);
 const challenge = createChallenge(game, sendState);
 const toplist = createToplist(game, sendState);
-const rounds = { quiz, quotes, challenge, toplist };
+const friends = createBestFriends(game, sendState);
+const rounds = { quiz, quotes, challenge, toplist, friends };
+// Rounds that can't be started yet. Remove a name to switch it back on (and unhide its lobby button).
+const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder examples so far
 
 function publicState() {
   return {
@@ -64,6 +69,7 @@ function publicState() {
     quote: quotes.publicState(),
     challenge: challenge.publicState(),
     toplist: toplist.publicState(),
+    friends: friends.publicState(),
   };
 }
 
@@ -78,6 +84,7 @@ function sendState() {
       quote: quotes.playerState(p.id),
       challenge: challenge.playerState(p.id),
       toplist: toplist.playerState(p.id),
+      friends: friends.playerState(p.id),
     };
     io.to(p.socketId).emit('state', { ...state, you });
   }
@@ -142,7 +149,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('host:start-round', (name, reply) => {
-    if (game.phase !== 'lobby' || !Object.hasOwn(rounds, name)) return;
+    if (game.phase !== 'lobby' || !Object.hasOwn(rounds, name) || DISABLED_ROUNDS.has(name)) return;
     try {
       rounds[name].start();
     } catch (err) {
@@ -213,6 +220,11 @@ io.on('connection', (socket) => {
   socket.on('player:toplist-guess', (text) => {
     const id = socket.data.playerId;
     if (id && game.players.has(id)) toplist.guess(id, text);
+  });
+
+  socket.on('player:friends-answer', (text) => {
+    const id = socket.data.playerId;
+    if (id && game.players.has(id)) friends.answer(id, text);
   });
 
   // Test button: proves the phone -> server -> shared screen round trip.

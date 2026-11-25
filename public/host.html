@@ -21,9 +21,11 @@
       <ul id="players" class="players"></ul>
       <div class="host-actions">
         <button id="start-quiz" type="button">Start quiz</button>
-        <button id="start-quotes" type="button">Start citater</button>
+        <!-- Disabled until quotes.json has real quotes; also listed in DISABLED_ROUNDS in server.js -->
+        <button id="start-quotes" type="button" hidden>Start citater</button>
         <button id="start-challenge" type="button">Start dyst</button>
         <button id="start-toplist" type="button">Start toplister</button>
+        <button id="start-friends" type="button">Start bedste venner</button>
         <button id="reset-scores" class="quiet" type="button">Nulstil point</button>
       </div>
       <p id="host-error" class="error" hidden></p>
@@ -123,6 +125,48 @@
     <div class="stage-footer">
       <span></span>
       <button id="tl-next" type="button">Fortsæt</button>
+    </div>
+  </main>
+
+  <!-- Best friends: everyone types, matching answers bring players together -->
+  <main id="friends-view" class="stage toplist-stage friends-stage" hidden>
+    <section id="bf-intro" class="tl-intro" hidden>
+      <p id="bf-intro-kicker" class="kicker"></p>
+      <h1 id="bf-intro-title"></h1>
+      <p class="muted tl-intro-sub">Kategorien. Skriv så mange svar, du kan, og håb, at en anden tænker ligesom dig.</p>
+      <ol id="bf-rules" class="rules"></ol>
+    </section>
+
+    <section id="bf-play" class="bf-play" hidden>
+      <div class="bf-head">
+        <div>
+          <p class="kicker">Bedste venner</p>
+          <h1 id="bf-prompt"></h1>
+        </div>
+        <p id="bf-leader" class="bf-leader"></p>
+      </div>
+      <div class="timer"><div class="timer-bar"></div></div>
+      <div id="bf-arena" class="arena">
+        <svg id="bf-lines" class="arena-lines" aria-hidden="true"></svg>
+      </div>
+    </section>
+
+    <section id="bf-result" class="bf-result" hidden>
+      <div class="bf-best">
+        <p class="kicker">Aftenens bedste venner</p>
+        <div id="bf-winners" class="bf-winners"></div>
+        <p id="bf-best-line" class="bf-best-line"></p>
+        <ul id="bf-shared" class="chips"></ul>
+      </div>
+      <div class="bf-all">
+        <h2>Alles stærkeste forbindelse</h2>
+        <ul id="bf-pairs" class="bf-pairs"></ul>
+      </div>
+    </section>
+
+    <div class="stage-footer">
+      <p id="bf-status" class="muted"></p>
+      <button id="bf-next" type="button">Fortsæt</button>
     </div>
   </main>
 
