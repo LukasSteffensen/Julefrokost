@@ -73,6 +73,13 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
   Write-Host 'Node.js is not installed. Get it from https://nodejs.org and run this again.' -ForegroundColor Red
   exit 1
 }
+# A window opened before cloudflared was installed doesn't have it on its PATH yet:
+# look in the install folders too.
+if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
+  $dir = @("$env:ProgramFiles\cloudflared", "${env:ProgramFiles(x86)}\cloudflared") |
+    Where-Object { Test-Path (Join-Path $_ 'cloudflared.exe') } | Select-Object -First 1
+  if ($dir) { $env:Path = "$dir;$env:Path" }
+}
 if (-not $Local -and -not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
   Write-Host 'cloudflared is not installed. Install it with:' -ForegroundColor Red
   Write-Host '  winget install --id Cloudflare.cloudflared'
