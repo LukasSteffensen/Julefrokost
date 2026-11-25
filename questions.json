@@ -1,32 +1,34 @@
 [
   {
-    "category": "Vores år",
-    "question": "EKSEMPEL – udskift mig: Hvem faldt først i søvn på sommerhusturen?",
+    "category": "Året der gik",
+    "question": "Hvilken af disse snaps har Lukas aldrig lavet?",
     "options": [
-      "Ven 1",
-      "Ven 2",
-      "Ven 3",
-      "Ven 4"
+      "Ristede løg snaps",
+      "Helse (hvidløg ingefær) snaps",
+      "Limequat snaps",
+      "Bacon snaps"
     ],
     "answer": 0
   },
   {
-    "category": "Vores år",
-    "question": "EKSEMPEL – udskift mig: Hvilken by besøgte vi i foråret?",
+    "category": "Året der gik",
+    "question": "Bro og Lulle tog et smut til Japan. Hvilken by har de ikke været i?",
     "options": [
-      "Berlin",
-      "Aarhus",
-      "Prag",
-      "Malmø"
+      "Kyoto",
+      "Kumamoto",
+      "Nagasaki",
+      "Kagoshima"
     ],
     "answer": 2
   },
   {
-    "category": "Vores år",
-    "question": "EKSEMPEL – udskift mig: Sandt eller falsk: nogen i dette rum fik nyt job i år.",
+    "category": "Året der gik",
+    "question": "Hvad hed hvidovre på olddansk?",
     "options": [
-      "Sandt",
-      "Falsk"
+      "Aworthæ",
+      "Alabu",
+	  "Hroiskelda",
+	  "Wibjerg"
     ],
     "answer": 0
   },
@@ -54,23 +56,23 @@
   },
   {
     "category": "Verden 2026",
-    "question": "Hvor mange hold spillede med ved herrernes fodbold-VM i 2026, det største nogensinde?",
+    "question": "Hvilken af disse AI modeller er bedst i test?",
     "options": [
-      "32",
-      "40",
-      "48",
-      "64"
+      "Muse Wonder Full",
+      "Claude Opus 5.5",
+      "GPT 6.1 Terra",
+      "Gemini 4 Neon"
     ],
-    "answer": 2
+    "answer": 3
   },
   {
     "category": "Danmark 2026",
-    "question": "2026 var det første hele år, hvor PostNord ikke længere omdelte hvad i Danmark?",
+    "question": "Hvilken af disse CEO's har ikke haft en affære",
     "options": [
-      "Pakker",
-      "Breve",
-      "Aviser",
-      "Kun julekort"
+      "Bill Gates",
+      "Mark Zuckerberg",
+      "Jeff Bezos",
+      "Jensen Huang"
     ],
     "answer": 1
   }
