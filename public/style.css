@@ -743,3 +743,123 @@ body:not(.is-admin) .admin-only { display: none !important; }
 body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
 .unlock { position: fixed; right: 12px; bottom: 12px; font-size: 14px; opacity: 0.5; }
 .unlock:hover { opacity: 1; }
+
+/* ---------- Shared screen: finale podium ---------- */
+
+.finale-stage { position: relative; height: 100vh; overflow: hidden; padding: 4vh 4vw; gap: 2vh; text-align: center; }
+.finale-head { position: relative; z-index: 2; display: grid; gap: 1vh; }
+.finale-stage h1 { font-size: clamp(30px, 4.4vw, 76px); text-wrap: balance; animation: swap 0.5s ease-out; }
+.finale-stage h1.drumroll { animation: drumroll 0.9s ease-in-out infinite; color: var(--gold); }
+
+.podium {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1.5vw;
+  width: min(100%, 1200px);
+  margin: 0 auto;
+}
+.podium-spot { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; }
+.podium-block {
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(var(--block), color-mix(in srgb, var(--block) 60%, #000));
+  color: rgba(0, 0, 0, 0.35);
+  font-size: clamp(40px, 7vw, 120px);
+  font-weight: 900;
+  display: grid;
+  place-items: start center;
+  padding-top: 0.15em;
+  transform-origin: bottom;
+  animation: podium-rise 0.9s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.place-1 .podium-block { --block: var(--gold); height: 46%; animation-delay: 0.3s; }
+.place-2 .podium-block { --block: #c9d1d6; height: 32%; animation-delay: 0.15s; }
+.place-3 .podium-block { --block: #c88a52; height: 22%; }
+
+/* The person on top of a block: invisible until revealed, then they pop up. */
+.podium-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  padding-bottom: 1.5vh;
+  font-size: clamp(16px, 2vw, 34px);
+  visibility: hidden;
+}
+.podium-spot.shown .podium-person { visibility: visible; animation: podium-pop 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.podium-medal { font-size: 2.2em; line-height: 1; }
+.podium-name { font-size: 1.5em; line-height: 1.1; overflow-wrap: anywhere; }
+.podium-score { color: var(--muted); font-weight: 700; }
+.place-1 .podium-person { font-size: clamp(20px, 2.8vw, 48px); }
+.place-1.shown .podium-person { animation: podium-pop 1s cubic-bezier(0.2, 1.5, 0.4, 1) both, winner-glow 2s ease-in-out 1s infinite; }
+.place-1 .podium-medal { animation: crown-bob 2s ease-in-out infinite; }
+.place-1 .podium-name { color: var(--gold); }
+
+.finale-rest {
+  position: relative;
+  z-index: 2;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6em;
+  font-size: clamp(14px, 1.5vw, 24px);
+  min-height: 1em;
+}
+.finale-rest-item {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  padding: 0.35em 0.9em;
+  border-radius: 999px;
+  background: var(--panel);
+  animation: rise 0.5s ease-out both;
+  animation-delay: calc(var(--i) * 0.35s);
+}
+.finale-rest-place { color: var(--muted); }
+.finale-rest-score { color: var(--gold); font-weight: 700; }
+.finale-stage .stage-footer { position: relative; z-index: 2; }
+
+.confetti { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.confetti-piece {
+  position: absolute;
+  top: -5vh;
+  width: 0.8vw;
+  min-width: 8px;
+  aspect-ratio: 0.6;
+  border-radius: 2px;
+  animation: confetti-fall linear infinite;
+}
+
+@keyframes podium-rise { from { transform: scaleY(0); } }
+@keyframes podium-pop {
+  0% { opacity: 0; transform: translateY(40px) scale(0.5); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes winner-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(233, 185, 74, 0)); }
+  50% { filter: drop-shadow(0 0 1.2em rgba(233, 185, 74, 0.8)); }
+}
+@keyframes crown-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-0.15em) rotate(6deg); } }
+@keyframes drumroll {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.04) rotate(-1deg); }
+  75% { transform: scale(1.04) rotate(1deg); }
+}
+@keyframes confetti-fall {
+  0% { transform: translate(0, 0) rotate(0); }
+  100% { transform: translate(var(--drift), 110vh) rotate(var(--spin)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finale-stage *, .confetti-piece { animation: none !important; }
+  .podium-spot.shown .podium-person { visibility: visible; }
+  .confetti { display: none; }
+}
+
+.phone.admin .finale-button { background: var(--gold); color: #111; }

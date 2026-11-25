@@ -2,12 +2,13 @@
 // Unlocked with the admin PIN, which is remembered on this phone.
 const socket = io();
 const PIN_KEY = 'julefrokost.adminPin';
-const ROUND_LABELS = {
-  quiz: 'Quiz',
-  quotes: 'Citater',
-  challenge: 'Dyst',
-  toplist: 'Toplister',
-  friends: 'Bedste venner',
+const ROUND_BUTTONS = {
+  quiz: 'Start quiz',
+  quotes: 'Start citater',
+  challenge: 'Start dyst',
+  toplist: 'Start toplister',
+  friends: 'Start bedste venner',
+  finale: 'Kår vinderen 🏆',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -82,6 +83,29 @@ function describe(state) {
       round: 'Stillingen',
       title: leader ? `${leader.name} fører med ${leader.score}` : 'Stillingen',
       detail: 'Stillingen vises på skærmen.',
+    };
+  }
+
+  if (p === 'quiz-intro') {
+    return { round: 'Quiz', title: `${state.quiz.total} spørgsmål`, detail: 'Reglerne vises på skærmen.', next: 'Start første spørgsmål' };
+  }
+  if (p === 'quote-intro') {
+    return { round: 'Citater', title: `${state.quote.total} citater`, detail: 'Reglerne vises på skærmen.', next: 'Start første citat' };
+  }
+  if (p === 'challenge-intro') {
+    return { round: 'Dyst', title: `Kategori: ${state.challenge.category}`, detail: 'Reglerne vises på skærmen.', next: 'Åbn for svar' };
+  }
+  if (p === 'finale') {
+    const f = state.finale;
+    const winners = f.entries.filter((e) => e.place === 1).map((e) => e.name);
+    return {
+      round: 'Finalen',
+      title: f.done ? `Vinder: ${winners.join(' & ')} 🏆` : 'Kåring af vinderen',
+      detail: f.done ? 'Konfetti! Tryk for at gå tilbage til lobbyen.' : `${f.entries.length} af ${f.playerCount} placeringer afsløret`,
+      next: f.done ? 'Tilbage til lobbyen'
+        : f.nextStage === 'rest' ? 'Vis resten af stillingen'
+        : f.nextStage === 1 ? 'Afslør vinderen! 🥁'
+        : `Afslør ${f.nextStage}. pladsen`,
     };
   }
 
@@ -214,7 +238,7 @@ function render(state) {
   if (inLobby) {
     $('ad-start').replaceChildren(
       ...state.availableRounds.map((name) => {
-        const btn = el('button', '', `Start ${(ROUND_LABELS[name] ?? name).toLowerCase()}`);
+        const btn = el('button', name === 'finale' ? 'finale-button' : '', ROUND_BUTTONS[name] ?? `Start ${name}`);
         btn.type = 'button';
         btn.addEventListener('click', () => startRound(name));
         return btn;

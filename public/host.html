@@ -26,6 +26,7 @@
         <button id="start-challenge" type="button">Start dyst</button>
         <button id="start-toplist" type="button">Start toplister</button>
         <button id="start-friends" type="button">Start bedste venner</button>
+        <button id="start-finale" type="button">Kår vinderen 🏆</button>
         <button id="reset-scores" class="quiet" type="button">Nulstil point</button>
       </div>
       <p id="host-error" class="error" hidden></p>
@@ -168,6 +169,48 @@
     <div class="stage-footer">
       <p id="bf-status" class="muted"></p>
       <button id="bf-next" class="admin-only" type="button">Fortsæt</button>
+    </div>
+  </main>
+
+  <!-- Rules before a quiz, quotes or duel round -->
+  <main id="intro-view" class="stage toplist-stage" hidden>
+    <section class="tl-intro">
+      <p id="in-kicker" class="kicker"></p>
+      <h1 id="in-title"></h1>
+      <p id="in-sub" class="muted tl-intro-sub"></p>
+      <ol id="in-rules" class="rules"></ol>
+    </section>
+    <div class="stage-footer">
+      <span></span>
+      <button id="in-next" class="admin-only" type="button">Start</button>
+    </div>
+  </main>
+
+  <!-- Finale: the podium, revealed one place at a time -->
+  <main id="finale-view" class="stage finale-stage" hidden>
+    <div id="fi-confetti" class="confetti" aria-hidden="true"></div>
+    <header class="finale-head">
+      <p class="kicker">Finalen</p>
+      <h1 id="fi-title"></h1>
+    </header>
+    <div class="podium">
+      <div id="fi-spot-2" class="podium-spot place-2">
+        <div class="podium-person"><span class="podium-medal">🥈</span><b class="podium-name"></b><span class="podium-score"></span></div>
+        <div class="podium-block">2</div>
+      </div>
+      <div id="fi-spot-1" class="podium-spot place-1">
+        <div class="podium-person"><span class="podium-medal">👑</span><b class="podium-name"></b><span class="podium-score"></span></div>
+        <div class="podium-block">1</div>
+      </div>
+      <div id="fi-spot-3" class="podium-spot place-3">
+        <div class="podium-person"><span class="podium-medal">🥉</span><b class="podium-name"></b><span class="podium-score"></span></div>
+        <div class="podium-block">3</div>
+      </div>
+    </div>
+    <ol id="fi-rest" class="finale-rest"></ol>
+    <div class="stage-footer">
+      <span></span>
+      <button id="fi-next" class="admin-only" type="button">Næste</button>
     </div>
   </main>
 

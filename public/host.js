@@ -51,7 +51,11 @@ socket.on('state', (state) => {
   $('lobby-view').hidden = state.phase !== 'lobby';
   const inQuote = state.phase === 'quote' || state.phase === 'quote-reveal';
   $('quiz-view').hidden = !inQuiz;
-  const inChallenge = state.phase.startsWith('challenge-');
+  const inIntro = INTRO_PHASES.includes(state.phase);
+  $('intro-view').hidden = !inIntro;
+  const inFinale = state.phase === 'finale';
+  $('finale-view').hidden = !inFinale;
+  const inChallenge = state.phase.startsWith('challenge-') && !inIntro;
   $('quote-view').hidden = !inQuote;
   $('challenge-view').hidden = !inChallenge;
   const inToplist = state.phase.startsWith('toplist');
@@ -61,6 +65,8 @@ socket.on('state', (state) => {
   $('scoreboard-view').hidden = state.phase !== 'scoreboard';
 
   if (state.phase === 'lobby') renderLobby(state);
+  else if (inIntro) renderRoundIntro(state);
+  else if (inFinale) renderFinale(state);
   else if (inQuiz) renderQuiz(state);
   else if (inQuote) renderQuote(state);
   else if (inChallenge) renderChallenge(state);
@@ -68,6 +74,8 @@ socket.on('state', (state) => {
   else if (inFriends) renderFriends(state);
   else if (state.phase === 'scoreboard') renderScoreboard(state);
   if (!inFriends) stopArena();
+  if (!inFinale) { finaleKey = ''; $('fi-rest').dataset.key = ''; stopConfetti(); }
+  if (!inIntro) introKey = '';
 });
 
 // ---------- Lobby ----------
@@ -122,6 +130,7 @@ $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
 $('start-toplist').addEventListener('click', () => startRound('toplist'));
 $('start-friends').addEventListener('click', () => startRound('friends'));
+$('start-finale').addEventListener('click', () => startRound('finale'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
 
@@ -538,7 +547,7 @@ $('tl-next').addEventListener('click', () => socket.emit('host:next'));
 
 // Space / Enter / right arrow also move the round forward.
 document.addEventListener('keydown', (e) => {
-  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view', 'friends-view'].some((id) => !$(id).hidden);
+  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view', 'friends-view', 'intro-view', 'finale-view'].some((id) => !$(id).hidden);
   if (!isAdmin || !playing || e.target.closest('button')) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();
@@ -890,6 +899,157 @@ function renderFriendsResult(state) {
 }
 
 $('bf-next').addEventListener('click', () => socket.emit('host:next'));
+
+// ---------- Rules before a quiz, quotes or duel round ----------
+
+const INTRO_PHASES = ['quiz-intro', 'quote-intro', 'challenge-intro'];
+let introKey = '';
+
+function renderRoundIntro(state) {
+  let kicker = '';
+  let title = '';
+  let sub = '';
+  let steps = [];
+  if (state.phase === 'quiz-intro') {
+    const { total, rules } = state.quiz;
+    kicker = `Quiz · ${total} spørgsmål`;
+    title = 'Quiz';
+    sub = 'Svar på telefonen. Spørgsmålene står her på skærmen.';
+    steps = [
+      ['❓', `${total} spørgsmål`, 'Spørgsmålet og svarmulighederne vises her. Du trykker dit svar på telefonen.'],
+      ['⏱️', `${rules.seconds} sekunder pr. spørgsmål`, 'Du kan kun svare én gang, så tænk dig om, men ikke for længe.'],
+      ['✅', `${rules.basePoints} point for et rigtigt svar`, 'Et forkert svar giver 0 point. Der er ingen minuspoint.'],
+      ['⚡', `Op til ${rules.speedPoints} ekstra for hurtighed`, 'Jo hurtigere du svarer rigtigt, jo flere bonuspoint.'],
+    ];
+  } else if (state.phase === 'quote-intro') {
+    const { total, rules } = state.quote;
+    kicker = `Citater · ${total} citater`;
+    title = 'Hvem sagde hvad?';
+    sub = 'Et ord mangler i hvert citat.';
+    steps = [
+      ['💬', 'Find det manglende ord', 'Citatet vises her med et hul. Skriv ordet på telefonen.'],
+      ['⏱️', `${rules.seconds} sekunder pr. citat`, 'Du har ét svar pr. citat.'],
+      ['✍️', 'Små stavefejl er okay', 'Én stavefejl er tilladt i lange ord.'],
+      ['⭐', `${rules.basePoints} point + op til ${rules.speedPoints} for hurtighed`, 'Og de sjoveste forkerte svar bliver vist frem bagefter.'],
+    ];
+  } else {
+    const c = state.challenge;
+    kicker = 'Dyst · alle mod alle';
+    title = `Kategori: ${c.category}`;
+    sub = 'Hvem har den bedste smag?';
+    steps = [
+      ['✍️', 'Skriv din favorit', `Du har ${c.rules.writeSeconds} sekunder til at skrive dit bedste bud i kategorien på telefonen.`],
+      ['⚔️', 'Svarene dyster to og to', 'Ingen kan se, hvem der har skrevet hvad, før dysten er afgjort.'],
+      ['🗳️', 'Stem på din favorit', `${c.rules.voteSeconds} sekunder pr. duel. Du stemmer ikke, når dit eget svar er med.`],
+      ['⭐', `${c.pointsPerVote} point pr. stemme`, 'Hver stemme på dit svar giver point til dig.'],
+    ];
+  }
+  $('in-kicker').textContent = kicker;
+  $('in-title').textContent = title;
+  $('in-sub').textContent = sub;
+  $('in-next').textContent = state.phase === 'challenge-intro' ? 'Åbn for svar' : 'Start';
+
+  const key = `${state.phase}/${title}`;
+  if (introKey === key) return; // already on screen: don't restart the animation
+  introKey = key;
+  $('in-rules').replaceChildren(
+    ...steps.map(([icon, head, body], i) => {
+      const li = el('li', 'rule');
+      li.style.setProperty('--i', i);
+      const text = el('div');
+      text.append(el('h2', '', head), el('p', 'muted', body));
+      li.append(el('span', 'rule-icon', icon), text);
+      return li;
+    })
+  );
+}
+
+$('in-next').addEventListener('click', () => socket.emit('host:next'));
+
+// ---------- Finale: the podium ----------
+
+const CONFETTI_COLORS = ['#e9b94a', '#d8433b', '#2e8b57', '#2f6fc8', '#ffffff', '#ff8fb8'];
+let finaleKey = '';
+
+function renderFinale(state) {
+  const f = state.finale;
+  const byPos = new Map(f.entries.map((e) => [e.pos, e]));
+  const winners = f.entries.filter((e) => e.place === 1);
+
+  let title = 'Hvem vinder årets julefrokost?';
+  let drumroll = false;
+  if (f.done) {
+    title = winners.length > 1
+      ? `${winners.map((w) => w.name).join(' & ')} deler sejren! 🏆`
+      : `${winners[0].name} vinder julefrokosten! 🏆`;
+  } else if (f.nextStage === 1 && f.lastStage !== null) {
+    title = 'Og vinderen er… 🥁';
+    drumroll = true;
+  } else if (f.lastStage === 'rest') title = 'Resten af feltet';
+  else if (f.lastStage === 3) title = `Tredjepladsen: ${byPos.get(2).name}`;
+  else if (f.lastStage === 2) title = `Andenpladsen: ${byPos.get(1).name}`;
+  $('fi-title').textContent = title;
+  $('fi-title').classList.toggle('drumroll', drumroll);
+
+  // The podium: a spot stays empty until its place is revealed.
+  for (const spot of [1, 2, 3]) {
+    const box = $(`fi-spot-${spot}`);
+    const entry = byPos.get(spot - 1);
+    box.hidden = spot > f.playerCount;
+    box.classList.toggle('shown', !!entry);
+    box.querySelector('.podium-name').textContent = entry?.name ?? '';
+    box.querySelector('.podium-score').textContent = entry ? `${entry.score} point` : '';
+  }
+
+  // Everyone from 4th place down, last place first.
+  const rest = f.entries.filter((e) => e.pos >= 3).sort((a, b) => a.pos - b.pos);
+  const restKey = rest.length ? 'rest' : '';
+  if ($('fi-rest').dataset.key !== restKey) {
+    $('fi-rest').dataset.key = restKey;
+    $('fi-rest').replaceChildren(
+      ...rest.map((e, i) => {
+        const li = el('li', 'finale-rest-item');
+        li.style.setProperty('--i', rest.length - 1 - i);
+        li.append(el('span', 'finale-rest-place', `${e.place}.`), el('b', '', e.name), el('span', 'finale-rest-score', e.score));
+        return li;
+      })
+    );
+  }
+
+  $('fi-next').textContent = f.done ? 'Tilbage til lobbyen'
+    : f.nextStage === 'rest' ? 'Vis resten af stillingen'
+    : f.nextStage === 1 ? 'Afslør vinderen! 🥁'
+    : `Afslør ${f.nextStage}. pladsen`;
+
+  const key = `${f.lastStage}/${f.done}`;
+  if (finaleKey === key) return;
+  finaleKey = key;
+  if (f.done) startConfetti();
+  else stopConfetti();
+}
+
+function startConfetti() {
+  const box = $('fi-confetti');
+  box.replaceChildren(
+    ...Array.from({ length: 140 }, () => {
+      const piece = el('span', 'confetti-piece');
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+      piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 30}vw`);
+      piece.style.setProperty('--spin', `${360 + Math.random() * 720}deg`);
+      piece.style.animationDuration = `${3 + Math.random() * 3}s`;
+      piece.style.animationDelay = `${-Math.random() * 6}s`;
+      if (Math.random() < 0.4) piece.style.borderRadius = '50%';
+      return piece;
+    })
+  );
+}
+
+function stopConfetti() {
+  $('fi-confetti').replaceChildren();
+}
+
+$('fi-next').addEventListener('click', () => socket.emit('host:next'));
 
 // ---------- Scoreboard ----------
 

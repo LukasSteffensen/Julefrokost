@@ -2,7 +2,7 @@
 // Everyone types an answer in a category (e.g. "Drinks"). The answers are then
 // paired up into duels, and for each duel every player votes for their favourite.
 // Each vote is worth 1000 / (number of players) points to whoever wrote the answer.
-// Phases: 'challenge-write' -> ('challenge-vote' -> 'challenge-result') per duel -> 'scoreboard'
+// Phases: 'challenge-intro' (the rules) -> 'challenge-write' -> ('challenge-vote' -> 'challenge-result') per duel -> 'scoreboard'
 
 const fs = require('fs');
 const path = require('path');
@@ -73,6 +73,11 @@ function createChallenge(game, sendState) {
     votes = new Map();
     result = null;
     gained = new Map();
+    game.phase = 'challenge-intro'; // the rules first; the host opens for answers
+    sendState();
+  }
+
+  function openWriting() {
     game.phase = 'challenge-write';
     startTimer(WRITE_TIME_MS, closeWriting);
     sendState();
@@ -173,7 +178,8 @@ function createChallenge(game, sendState) {
 
   // The host's "next" button.
   function next() {
-    if (game.phase === 'challenge-write') closeWriting();
+    if (game.phase === 'challenge-intro') openWriting();
+    else if (game.phase === 'challenge-write') closeWriting();
     else if (game.phase === 'challenge-vote') finishVote();
     else if (game.phase === 'challenge-result') nextDuel();
   }
@@ -190,6 +196,7 @@ function createChallenge(game, sendState) {
     return {
       category,
       pointsPerVote,
+      rules: { writeSeconds: WRITE_TIME_MS / 1000, voteSeconds: VOTE_TIME_MS / 1000 },
       answeredIds: [...answers.keys()],
       duelIndex,
       totalDuels: duels.length,

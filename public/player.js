@@ -2,7 +2,7 @@
 const socket = io();
 const STORAGE_KEY = 'julefrokost.playerId';
 const LETTERS = ['A', 'B', 'C', 'D'];
-const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'friends', 'reveal', 'scoreboard'];
+const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'friends', 'info', 'reveal', 'scoreboard'];
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $('status');
@@ -64,7 +64,9 @@ socket.on('state', (state) => {
   const me = state.players.find((p) => p.id === myId);
   if (!me) return;
 
-  if (state.phase === 'question') renderQuestion(state);
+  if (state.phase === 'quiz-intro' || state.phase === 'quote-intro' || state.phase === 'challenge-intro') renderIntro(state);
+  else if (state.phase === 'finale') renderFinale(state);
+  else if (state.phase === 'question') renderQuestion(state);
   else if (state.phase === 'reveal') {
     const q = state.quiz;
     renderReveal(me, state.you.result, q.options[q.answer]);
@@ -322,6 +324,47 @@ function renderFriends(state, me) {
     })
   );
   show('friends');
+}
+
+function renderInfo(meta, title, big, sub) {
+  $('pi-meta').textContent = meta;
+  if ($('pi-title').textContent !== title) {
+    $('pi-title').classList.remove('swap');
+    void $('pi-title').offsetWidth;
+    $('pi-title').classList.add('swap');
+  }
+  $('pi-title').textContent = title;
+  $('pi-big').textContent = big;
+  $('pi-sub').textContent = sub;
+  show('info');
+}
+
+function renderIntro(state) {
+  if (state.phase === 'quiz-intro') {
+    renderInfo('Næste runde', 'Quiz! ❓', '', `${state.quiz.total} spørgsmål. Se reglerne på den store skærm. Du svarer her.`);
+  } else if (state.phase === 'quote-intro') {
+    renderInfo('Næste runde', 'Citater! 💬', '', 'Se reglerne på den store skærm. Du skriver det manglende ord her.');
+  } else {
+    renderInfo('Næste runde', 'Dyst! ⚔️', '', `Kategori: ${state.challenge.category}. Tænk over din favorit, mens reglerne bliver læst op.`);
+  }
+}
+
+let finaleSeen = false; // so the phone only buzzes once when your place is revealed
+
+function renderFinale(state) {
+  const mine = state.you.finale;
+  if (!mine.revealed) {
+    finaleSeen = false;
+    renderInfo('Finalen', 'Spændingen stiger… 🥁', '', 'Kig på den store skærm. Din placering bliver afsløret om lidt.');
+    return;
+  }
+  if (!finaleSeen) {
+    finaleSeen = true;
+    if (navigator.vibrate) navigator.vibrate(mine.place === 1 ? [100, 60, 100, 60, 300] : [80]);
+  }
+  const medal = { 1: '🏆', 2: '🥈', 3: '🥉' }[mine.place] ?? '🎄';
+  const title = mine.place === 1 ? 'Du vandt! 🏆' : `Du blev nr. ${mine.place}! ${medal}`;
+  renderInfo('Finalen', title, `${mine.score} point`, `ud af ${mine.total} spillere. Tak for i aften!`);
 }
 
 function renderReveal(me, result, answerText) {

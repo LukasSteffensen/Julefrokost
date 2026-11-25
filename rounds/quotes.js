@@ -1,6 +1,6 @@
 // Quote round: "fill in the blank". Quotes are read from quotes.json, where the
 // missing word is marked with [square brackets].
-// Phases it drives: 'quote' -> 'quote-reveal' -> (next quote ...) -> 'scoreboard'
+// Phases it drives: 'quote-intro' (the rules) -> 'quote' -> 'quote-reveal' -> (next quote ...) -> 'scoreboard'
 
 const fs = require('fs');
 const path = require('path');
@@ -55,7 +55,8 @@ function createQuotes(game, sendState) {
     quotes = loadQuotes();
     if (quotes.length === 0) throw new Error('Ingen citater med et [hul] fundet i quotes.json');
     index = -1;
-    nextQuote();
+    game.phase = 'quote-intro'; // the rules first; the host starts the first quote
+    sendState();
   }
 
   function nextQuote() {
@@ -113,7 +114,8 @@ function createQuotes(game, sendState) {
   }
 
   function next() {
-    if (game.phase === 'quote') reveal();
+    if (game.phase === 'quote-intro') nextQuote();
+    else if (game.phase === 'quote') reveal();
     else if (game.phase === 'quote-reveal') nextQuote();
   }
 
@@ -123,6 +125,12 @@ function createQuotes(game, sendState) {
 
   // What everyone may see. The missing word is only included after the reveal.
   function publicState() {
+    if (game.phase === 'quote-intro') {
+      return {
+        total: quotes.length,
+        rules: { seconds: QUOTE_TIME_MS / 1000, basePoints: BASE_POINTS, speedPoints: SPEED_POINTS },
+      };
+    }
     if (!active()) return null;
     const q = current();
     return {

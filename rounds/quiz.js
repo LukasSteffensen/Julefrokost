@@ -1,5 +1,5 @@
 // Quiz round: multiple-choice questions read from questions.json.
-// Phases it drives: 'question' -> 'reveal' -> (next question ...) -> 'scoreboard'
+// Phases it drives: 'quiz-intro' (the rules) -> 'question' -> 'reveal' -> (next question ...) -> 'scoreboard'
 
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +39,8 @@ function createQuiz(game, sendState) {
     questions = loadQuestions();
     if (questions.length === 0) throw new Error('Ingen gyldige spørgsmål fundet i questions.json');
     index = -1;
-    nextQuestion();
+    game.phase = 'quiz-intro'; // the rules first; the host starts the first question
+    sendState();
   }
 
   function nextQuestion() {
@@ -85,7 +86,8 @@ function createQuiz(game, sendState) {
 
   // The host's "next" button: cut the timer short, or move on.
   function next() {
-    if (game.phase === 'question') reveal();
+    if (game.phase === 'quiz-intro') nextQuestion();
+    else if (game.phase === 'question') reveal();
     else if (game.phase === 'reveal') nextQuestion();
   }
 
@@ -95,6 +97,12 @@ function createQuiz(game, sendState) {
 
   // What everyone may see. The correct answer is only included after the reveal.
   function publicState() {
+    if (game.phase === 'quiz-intro') {
+      return {
+        total: questions.length,
+        rules: { seconds: QUESTION_TIME_MS / 1000, basePoints: BASE_POINTS, speedPoints: SPEED_POINTS },
+      };
+    }
     if (game.phase !== 'question' && game.phase !== 'reveal') return null;
     const q = current();
     const state = {

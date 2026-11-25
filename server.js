@@ -19,6 +19,7 @@ const { createQuotes } = require('./rounds/quotes');
 const { createChallenge } = require('./rounds/challenge');
 const { createToplist } = require('./rounds/toplist');
 const { createBestFriends } = require('./rounds/bestfriends');
+const { createFinale } = require('./rounds/finale');
 
 const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
@@ -65,6 +66,8 @@ const game = {
   // | challenge: 'challenge-write', 'challenge-vote', 'challenge-result'
   // | toplist: 'toplist-intro', 'toplist-teams', 'toplist-speed', 'toplist-turn', 'toplist-result', 'toplist-reveal'
   // | best friends: 'friends-intro', 'friends-play', 'friends-result'
+  // | quiz/quotes/challenge also start with 'quiz-intro' / 'quote-intro' / 'challenge-intro'
+  // | finale: 'finale' (the podium at the end of the night)
   phase: 'lobby',
   players: new Map(), // playerId -> { id, name, score, connected, socketId }
 };
@@ -75,7 +78,8 @@ const quotes = createQuotes(game, sendState);
 const challenge = createChallenge(game, sendState);
 const toplist = createToplist(game, sendState);
 const friends = createBestFriends(game, sendState);
-const rounds = { quiz, quotes, challenge, toplist, friends };
+const finale = createFinale(game, sendState);
+const rounds = { quiz, quotes, challenge, toplist, friends, finale };
 // Rounds that can't be started yet. Remove a name to switch it back on (and unhide its lobby button).
 const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder examples so far
 
@@ -94,6 +98,7 @@ function publicState() {
     challenge: challenge.publicState(),
     toplist: toplist.publicState(),
     friends: friends.publicState(),
+    finale: finale.publicState(),
   };
 }
 
@@ -109,6 +114,7 @@ function sendState() {
       challenge: challenge.playerState(p.id),
       toplist: toplist.playerState(p.id),
       friends: friends.playerState(p.id),
+      finale: finale.playerState(p.id),
     };
     io.to(p.socketId).emit('state', { ...state, you });
   }
