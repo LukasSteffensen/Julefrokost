@@ -20,16 +20,43 @@ function show(view) {
   for (const v of VIEWS) $(`${v}-view`).hidden = v !== view;
 }
 
+// The QR code on the shared screen has the guest code in it (?code=1234), so a
+// guest who scans it only types their name. The code is then kept out of the
+// address bar, so it isn't passed on by copying the link.
+const urlCode = new URLSearchParams(location.search).get('code');
+if (urlCode) {
+  $('code').value = urlCode;
+  $('code').hidden = true;
+  history.replaceState(null, '', location.pathname);
+}
+
+const JOIN_ERRORS = {
+  'code-wrong': 'Forkert kode. Koden står på den store skærm.',
+  closed: 'Spillet er lukket for nye spillere. Spørg spillederen.',
+  paused: 'For mange forkerte forsøg. Vent et minut.',
+};
+
 function join(payload) {
   socket.emit('player:join', payload, (res) => {
     if (res.ok) {
       myId = res.playerId;
       store.set(res.playerId);
+      $('join-error').hidden = true;
       $('hello').textContent = `Hej ${res.name}!`;
       // The server sends a 'state' right after this, which picks the view.
-    } else {
-      // Unknown id (e.g. the server restarted): ask for a name again.
-      leaveLocally();
+      return;
+    }
+    // Unknown id (e.g. the server restarted): ask for a name again.
+    leaveLocally();
+    if (JOIN_ERRORS[res.reason]) {
+      $('join-error').textContent = JOIN_ERRORS[res.reason];
+      $('join-error').hidden = false;
+    }
+    if (res.reason === 'code-wrong') {
+      // The code from the QR may be old: let them type the one on the screen.
+      $('code').hidden = false;
+      $('code').value = '';
+      $('code').focus();
     }
   });
 }
@@ -388,7 +415,8 @@ function renderScoreboard(state, me) {
 $('join-view').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $('name').value.trim();
-  if (name) join({ name });
+  const code = $('code').value.trim();
+  if (name) join({ name, code });
 });
 
 $('quote-view').addEventListener('submit', (e) => {

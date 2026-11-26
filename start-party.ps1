@@ -1,8 +1,9 @@
 # Starts the game. Leave this window open all night.
 #
 #   Online (PC at home, party somewhere else):  double-click start-party.cmd
-#     The game is reachable from anywhere through a Cloudflare quick tunnel
-#     (free, no account). The address is new every time the tunnel starts.
+#     The game is reachable from anywhere at https://julebaad.dk through the
+#     Cloudflare tunnel "julebaad". (On a PC without that tunnel set up, a quick
+#     tunnel with a new random address each time is used instead.)
 #
 #   Local (laptop at the party, same Wi-Fi as the guests):  double-click start-local.cmd
 #     No tunnel: phones connect straight to the laptop over the Wi-Fi.
@@ -23,6 +24,14 @@ Set-Location $PSScriptRoot
 $Port = if ($env:PORT) { [int]$env:PORT } else { 3000 } # the server reads PORT too
 $LinksFile = Join-Path $PSScriptRoot 'party-links.txt'
 
+# Fixed address: the named tunnel "julebaad" (set up in ~/.cloudflared/config.yml)
+# serves the game at https://julebaad.dk. Without that file, a quick tunnel with a
+# random trycloudflare.com address is used instead.
+$TunnelName = 'julebaad'
+$FixedUrl = 'https://julebaad.dk'
+$UseNamedTunnel = -not $Local -and (Test-Path (Join-Path $env:USERPROFILE '.cloudflared\config.yml'))
+if ($UseNamedTunnel) { $env:PUBLIC_URL = $FixedUrl } # the game server shows this in the QR code
+
 function Write-Banner([string[]]$Lines) {
   Write-Host ''
   Write-Host ('=' * 64) -ForegroundColor Yellow
@@ -35,11 +44,18 @@ function Show-Links([string]$Url, [string]$TvUrl, [string]$Note) {
   $links = @(
     "TV (shared screen):   $TvUrl",
     "Your phone (control): $Url/admin",
-    "Admin PIN:            $(Get-AdminPin)",
+    "Admin PIN:            $(Get-AdminPin)   (also needed to open the TV screen)",
+    "Guest code:           $((Get-JoinInfo).code)   (shown on the TV; built into its QR code)",
     "Players:              $Url   (QR code on the TV)"
   )
   Set-Content -Path $LinksFile -Value (@("Updated $(Get-Date -Format 'HH:mm:ss')") + $links)
   Write-Banner (@($Note, '') + $links + @('', 'Saved to party-links.txt. Press Ctrl+C to stop.'))
+}
+
+# Written by the game server when it starts and whenever the guest code changes.
+function Get-JoinInfo {
+  try { return Get-Content (Join-Path $PSScriptRoot 'join-info.json') -Raw -ErrorAction Stop | ConvertFrom-Json }
+  catch { return [pscustomobject]@{ url = "http://localhost:$Port"; code = '(see the TV)' } }
 }
 
 function Get-AdminPin {
@@ -51,7 +67,7 @@ function Get-AdminPin {
 # so it is only ever started again if it has stopped.
 function Test-GameServer {
   try {
-    Invoke-WebRequest "http://127.0.0.1:$Port/api/join-info" -UseBasicParsing -TimeoutSec 2 | Out-Null
+    Invoke-WebRequest "http://127.0.0.1:$Port/api/health" -UseBasicParsing -TimeoutSec 2 | Out-Null
     return $true
   } catch { return $false }
 }
@@ -101,7 +117,7 @@ try {
 
   if ($Local) {
     # The server picks the Wi-Fi address it can be reached on (also used for the QR code).
-    $url = ((Invoke-WebRequest "http://127.0.0.1:$Port/api/join-info" -UseBasicParsing).Content | ConvertFrom-Json).url
+    $url = (Get-JoinInfo).url
     Show-Links $url "http://localhost:$Port/host  (on this laptop)" 'The game is running on this laptop. Keep this window open.'
     Write-Host 'Phones must be on the same Wi-Fi as this laptop. If Windows asks about the firewall'
     Write-Host 'for Node.js, allow it (also on public networks if the party Wi-Fi is "public").'
@@ -126,12 +142,32 @@ try {
       $server = Start-GameServer
     }
     Write-Host $(if ($attempt -eq 1) { 'Opening the tunnel...' } else { 'Opening a new tunnel...' })
+
+    $ErrorActionPreference = 'Continue'
+    $shown = $false
+    if ($UseNamedTunnel) {
+      # Same address every time, so a restart needs nothing from the guests.
+      $note = if ($attempt -eq 1) { "The game is online at $FixedUrl. Keep this window open." }
+              else { 'The tunnel was restarted. Same address as before; nothing to do.' }
+      & cloudflared tunnel --no-autoupdate run $TunnelName 2>&1 | ForEach-Object {
+        $line = "$_"
+        if (-not $shown -and $line -match 'Registered tunnel connection') {
+          $shown = $true
+          Show-Links $FixedUrl "$FixedUrl/host" $note
+        } elseif ($line -match ' ERR ') {
+          Write-Host $line -ForegroundColor DarkGray
+        }
+      }
+      $ErrorActionPreference = 'Stop'
+      Write-Host "The tunnel stopped. Trying again in 5 seconds... (Ctrl+C to quit)" -ForegroundColor Red
+      Start-Sleep -Seconds 5
+      continue
+    }
+
     $note = if ($attempt -eq 1) { 'The game is online. Keep this window open.' }
             else { 'NEW ADDRESS: the tunnel was restarted. Open the new links; the game and scores are unchanged.' }
 
     # cloudflared logs to stderr; only the address (and real errors) are shown.
-    $ErrorActionPreference = 'Continue'
-    $shown = $false
     & cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$Port" 2>&1 | ForEach-Object {
       $line = "$_"
       if (-not $shown -and $line -match 'https://[a-z0-9-]+\.trycloudflare\.com') {

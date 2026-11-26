@@ -13,7 +13,10 @@
       <h1>Julefrokostspillet</h1>
       <p class="muted">Skriv dit navn for at være med</p>
       <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Dit navn" required>
+      <!-- Filled in by the QR code; only typed by guests who type the address -->
+      <input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Kode (står på skærmen)" required>
       <button type="submit">Vær med</button>
+      <p id="join-error" class="error" hidden></p>
     </form>
 
     <!-- Lobby -->

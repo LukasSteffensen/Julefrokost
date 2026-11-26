@@ -63,10 +63,27 @@ socket.on('state', (state) => {
   if (unlocked) render(state);
 });
 
-fetch('/api/join-info')
-  .then((r) => r.json())
-  .then(({ url }) => { $('ad-url').textContent = url.replace(/^https?:\/\//, ''); })
-  .catch(() => {});
+// Sent once logged in, and again whenever the code or open/closed changes.
+let joinOpen = true;
+socket.on('join-info', ({ url, code, open }) => {
+  joinOpen = open;
+  $('ad-url').textContent = url.replace(/^https?:\/\//, '');
+  $('ad-code').textContent = code;
+  $('ad-join-state').textContent = open
+    ? 'Nye spillere kan være med (QR-koden på skærmen har koden i sig).'
+    : 'Lukket: ingen nye spillere kan være med. Spillere der allerede er med kan stadig komme ind igen.';
+  $('ad-toggle-join').textContent = open ? 'Luk for nye spillere' : 'Åbn for nye spillere';
+});
+
+$('ad-toggle-join').addEventListener('click', () => {
+  socket.emit('host:set-join-open', !joinOpen);
+});
+
+$('ad-new-code').addEventListener('click', () => {
+  if (confirm('Lav en ny gæstekode? Spillere der allerede er med bliver i spillet. Nye skal bruge den nye kode/QR.')) {
+    socket.emit('host:new-code');
+  }
+});
 
 // ---------- What is happening right now, and what the big button does ----------
 

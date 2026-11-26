@@ -43,8 +43,36 @@ function loadAdminPin() {
   return pin;
 }
 const ADMIN_PIN = loadAdminPin();
-let failedLogins = 0;
-let loginsPausedUntil = 0;
+
+// Counts wrong guesses (from anyone) and pauses guessing for a while after too
+// many in a row, so a PIN or code can't be found by trying them all.
+function createGuessLimiter(maxWrong, pauseMs) {
+  let wrong = 0;
+  let pausedUntil = 0;
+  return {
+    paused: () => Date.now() < pausedUntil,
+    fail() {
+      wrong += 1;
+      if (wrong >= maxWrong) {
+        wrong = 0;
+        pausedUntil = Date.now() + pauseMs;
+      }
+    },
+    succeed() { wrong = 0; },
+  };
+}
+const pinGuesses = createGuessLimiter(MAX_FAILED_LOGINS, LOGIN_PAUSE_MS);
+
+// New players need the guest code, which only the shared screen shows (also
+// inside its QR code). It is new on every start; the admin can make a new one or
+// close joining. Players who already joined get back in without it.
+const MAX_WRONG_CODES = 20;
+const GUEST_CODE_FILE = path.join(__dirname, 'join-info.json'); // read by start-party.ps1
+function newGuestCode() {
+  return String(crypto.randomInt(0, 10000)).padStart(4, '0');
+}
+const guest = { code: newGuestCode(), open: true };
+const codeGuesses = createGuessLimiter(MAX_WRONG_CODES, LOGIN_PAUSE_MS);
 
 const app = express();
 const server = http.createServer(app);
@@ -140,24 +168,50 @@ function lanAddresses() {
   return found.sort((a, b) => rank(a) - rank(b));
 }
 
-function joinUrl(req) {
-  if (PUBLIC_URL) return PUBLIC_URL.replace(/\/+$/, '');
-  const host = req.get('host') || '';
-  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host);
-  if (!isLocal) {
-    // Shared screen was opened through a tunnel or the LAN address: reuse it.
-    const proto = req.get('x-forwarded-proto') || req.protocol;
-    return `${proto}://${host}`;
-  }
+function lanUrl() {
   const ip = lanAddresses()[0];
   return ip ? `http://${ip}:${PORT}` : `http://localhost:${PORT}`;
 }
 
-app.get('/api/join-info', async (req, res) => {
-  const url = joinUrl(req);
-  const qr = await QRCode.toDataURL(url, { margin: 1, width: 480 });
-  res.json({ url, qr });
-});
+// The address phones should use, based on how the shared screen was opened.
+function joinUrl(socket) {
+  if (PUBLIC_URL) return PUBLIC_URL.replace(/\/+$/, '');
+  const { host = '', 'x-forwarded-proto': fwdProto } = socket.handshake.headers;
+  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host);
+  if (!isLocal && host) {
+    // Shared screen was opened through a tunnel or the LAN address: reuse it.
+    const proto = fwdProto || (socket.handshake.secure ? 'https' : 'http');
+    return `${proto}://${host}`;
+  }
+  return lanUrl();
+}
+
+// Only for logged-in screens: the join address, the guest code and a QR code
+// that has the guest code in it, so scanning it is all a guest needs to do.
+async function joinInfo(socket) {
+  const url = joinUrl(socket);
+  const qr = await QRCode.toDataURL(`${url}/?code=${guest.code}`, { margin: 1, width: 480 });
+  return { url, qr, code: guest.code, open: guest.open };
+}
+
+async function sendJoinInfo() {
+  for (const s of await io.in('hosts').fetchSockets()) {
+    io.to(s.id).emit('join-info', await joinInfo(s));
+  }
+  saveJoinInfo();
+}
+
+// For start-party.ps1, which shows the links and the guest code in its window.
+function saveJoinInfo() {
+  const url = PUBLIC_URL ? PUBLIC_URL.replace(/\/+$/, '') : lanUrl();
+  try {
+    fs.writeFileSync(GUEST_CODE_FILE, JSON.stringify({ url, code: guest.code, open: guest.open }));
+  } catch (err) {
+    console.error(`Could not write ${GUEST_CODE_FILE}: ${err.message}`);
+  }
+}
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // ---------------------------------------------------------------------------
 // Sockets
@@ -165,28 +219,40 @@ app.get('/api/join-info', async (req, res) => {
 
 io.on('connection', (socket) => {
   // --- Shared screen ---
-  // Anyone may watch (the TV); only a socket that gave the admin PIN may control.
-  socket.on('host:join', () => {
+  // Watching (the TV) and controlling both need the admin PIN, because the
+  // screen shows the guest code. Watching alone doesn't give control.
+  function checkPin(pin, reply) {
+    if (typeof reply !== 'function') return false;
+    if (pinGuesses.paused()) {
+      reply({ ok: false, reason: 'paused' });
+      return false;
+    }
+    if (String(pin ?? '').trim() !== ADMIN_PIN) {
+      pinGuesses.fail();
+      reply({ ok: false, reason: 'wrong' });
+      return false;
+    }
+    pinGuesses.succeed();
+    return true;
+  }
+
+  async function joinHosts() {
     socket.join('hosts');
     socket.emit('state', publicState());
+    socket.emit('join-info', await joinInfo(socket));
+  }
+
+  socket.on('host:join', (pin, reply) => {
+    if (!checkPin(pin, reply)) return;
+    reply({ ok: true });
+    joinHosts();
   });
 
   socket.on('admin:login', (pin, reply) => {
-    if (typeof reply !== 'function') return;
-    if (Date.now() < loginsPausedUntil) return reply({ ok: false, reason: 'paused' });
-    if (String(pin ?? '').trim() !== ADMIN_PIN) {
-      failedLogins += 1;
-      if (failedLogins >= MAX_FAILED_LOGINS) {
-        failedLogins = 0;
-        loginsPausedUntil = Date.now() + LOGIN_PAUSE_MS;
-      }
-      return reply({ ok: false, reason: 'wrong' });
-    }
-    failedLogins = 0;
+    if (!checkPin(pin, reply)) return;
     socket.data.admin = true;
-    socket.join('hosts');
     reply({ ok: true });
-    socket.emit('state', publicState());
+    joinHosts();
   });
 
   // Every control command goes through this: ignored unless the PIN was given.
@@ -229,17 +295,36 @@ io.on('connection', (socket) => {
     sendState();
   });
 
+  // A new guest code, e.g. if it got out. Players who are already in stay in.
+  onAdmin('host:new-code', () => {
+    guest.code = newGuestCode();
+    sendJoinInfo();
+  });
+
+  // Closed: nobody new can join, not even with the code. Rejoining still works.
+  onAdmin('host:set-join-open', (open) => {
+    guest.open = Boolean(open);
+    sendJoinInfo();
+  });
+
   // --- Phones ---
   // A phone sends its saved playerId (if any) so a refresh or a locked screen
   // puts the player back in the same seat with the same score.
   socket.on('player:join', (data, reply) => {
     if (typeof reply !== 'function') return;
-    const { playerId, name } = data || {};
+    const { playerId, name, code } = data || {};
     let player = playerId ? game.players.get(playerId) : null;
 
     if (!player) {
       const clean = cleanName(name);
       if (!clean) return reply({ ok: false, reason: 'name-needed' });
+      if (!guest.open) return reply({ ok: false, reason: 'closed' });
+      if (codeGuesses.paused()) return reply({ ok: false, reason: 'paused' });
+      if (String(code ?? '').trim() !== guest.code) {
+        codeGuesses.fail();
+        return reply({ ok: false, reason: 'code-wrong' });
+      }
+      codeGuesses.succeed();
       player = { id: crypto.randomUUID(), name: clean, score: 0, connected: true, socketId: socket.id };
       game.players.set(player.id, player);
     } else {
@@ -312,6 +397,8 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('');
   console.log(`Fælles skærm:  http://localhost:${PORT}/host`);
   console.log(`Styring:       http://localhost:${PORT}/admin   (admin-PIN: ${ADMIN_PIN})`);
+  console.log(`Gæstekode:     ${guest.code}   (vises også på skærmen)`);
+  saveJoinInfo();
   if (PUBLIC_URL) {
     console.log(`Telefoner:     ${PUBLIC_URL}`);
   } else {

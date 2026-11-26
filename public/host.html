@@ -6,13 +6,24 @@
   <title>Julefrokostspillet – Skærm</title>
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="locked">
+  <!-- The screen shows the guest code, so it needs the admin PIN first (remembered on this screen) -->
+  <form id="gate" class="phone gate">
+    <h1>Julefrokostspillet</h1>
+    <p class="muted">Skriv admin-PIN'en for at vise spillet på denne skærm.</p>
+    <input id="gate-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" required>
+    <button type="submit">Vis spillet</button>
+    <p id="gate-error" class="error" hidden></p>
+  </form>
+
   <!-- Lobby -->
   <main id="lobby-view" class="host">
     <aside class="join-card">
       <p class="muted">Scan for at være med</p>
       <img id="qr" alt="QR-kode til at være med i spillet">
       <p id="join-url" class="join-url"></p>
+      <p class="join-code">Kode: <b id="join-code"></b></p>
+      <p id="join-closed" class="join-closed" hidden>Lukket for nye spillere</p>
     </aside>
 
     <section>

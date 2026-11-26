@@ -736,6 +736,16 @@ button.quiet { background: transparent; color: var(--muted); font-weight: 500; p
 .phone.admin .admin-players button { width: auto; font-size: 18px; padding: 8px 14px; }
 .admin-tools { margin-top: 12px; }
 .admin-link { font-size: 14px; overflow-wrap: anywhere; }
+.admin-code { color: var(--gold); letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+
+/* ---------- Shared screen: nothing shows until logged in with the PIN ---------- */
+
+body.locked > main, body.locked .unlock { display: none !important; }
+body:not(.locked) .gate { display: none; }
+.gate { margin: 10vh auto 0; }
+.join-code { font-size: clamp(20px, 2.2vw, 36px); margin-top: 8px; }
+.join-code b { color: var(--gold); letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.join-closed { color: #ff9c95; font-weight: 700; margin-top: 6px; }
 
 /* ---------- Shared screen: controls only once unlocked with the PIN ---------- */
 

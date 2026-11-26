@@ -6,29 +6,62 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 let deadline = 0; // local clock time when the current question runs out
 let durationMs = 1;
 
-fetch('/api/join-info')
-  .then((r) => r.json())
-  .then(({ url, qr }) => {
-    $('qr').src = qr;
-    $('join-url').textContent = url.replace(/^https?:\/\//, '');
+// Sent only once this screen has logged in, and again when the code changes.
+socket.on('join-info', ({ url, qr, code, open }) => {
+  $('qr').src = qr;
+  $('join-url').textContent = url.replace(/^https?:\/\//, '');
+  $('join-code').textContent = code;
+  $('join-closed').hidden = open;
+});
+
+// localStorage can be unavailable (private mode), so never let it throw.
+function storeFor(key) {
+  return {
+    get() { try { return localStorage.getItem(key); } catch { return null; } },
+    set(v) { try { localStorage.setItem(key, v); } catch {} },
+    clear() { try { localStorage.removeItem(key); } catch {} },
+  };
+}
+
+// Showing the game on this screen needs the admin PIN, because it shows the
+// guest code. It is remembered here, so the TV only asks once.
+const screenStore = storeFor('julefrokost.screenPin');
+
+function showGame(pin, quiet) {
+  socket.emit('host:join', pin, (res) => {
+    document.body.classList.toggle('locked', !res.ok);
+    if (res.ok) {
+      screenStore.set(pin);
+      $('gate-error').hidden = true;
+      return;
+    }
+    screenStore.clear();
+    if (quiet) return;
+    $('gate-error').textContent =
+      res.reason === 'paused' ? 'For mange forkerte forsøg. Vent et minut.' : 'Forkert PIN. Prøv igen.';
+    $('gate-error').hidden = false;
   });
+}
+
+$('gate').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const pin = $('gate-pin').value.trim();
+  if (pin) showGame(pin, false);
+});
 
 // The TV only shows the game; the game master runs it from /admin on their phone.
 // Unlocking this screen with the admin PIN shows the controls here too.
-const PIN_KEY = 'julefrokost.adminPin';
-const pinStore = {
-  get() { try { return localStorage.getItem(PIN_KEY); } catch { return null; } },
-  set(v) { try { localStorage.setItem(PIN_KEY, v); } catch {} },
-  clear() { try { localStorage.removeItem(PIN_KEY); } catch {} },
-};
+const pinStore = storeFor('julefrokost.adminPin');
 let isAdmin = false;
 
 function unlock(pin, quiet) {
   socket.emit('admin:login', pin, (res) => {
     isAdmin = res.ok;
     document.body.classList.toggle('is-admin', isAdmin);
-    if (res.ok) pinStore.set(pin);
-    else {
+    if (res.ok) {
+      pinStore.set(pin);
+      document.body.classList.remove('locked');
+    } else {
       pinStore.clear();
       if (!quiet) alert(res.reason === 'paused' ? 'For mange forkerte forsøg. Vent et minut.' : 'Forkert PIN');
     }
@@ -36,9 +69,10 @@ function unlock(pin, quiet) {
 }
 
 socket.on('connect', () => {
-  socket.emit('host:join');
-  const pin = pinStore.get();
-  if (pin) unlock(pin, true);
+  const adminPin = pinStore.get();
+  const screenPin = screenStore.get();
+  if (adminPin) unlock(adminPin, true); // controlling includes watching
+  else if (screenPin) showGame(screenPin, true);
 });
 
 $('unlock').addEventListener('click', () => {
