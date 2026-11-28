@@ -1,5 +1,6 @@
 // Phone controller.
 const socket = io();
+keepConnected(socket); // reconnect right away after a network change (reconnect.js)
 const STORAGE_KEY = 'julefrokost.playerId';
 const LETTERS = ['A', 'B', 'C', 'D'];
 const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'friends', 'info', 'reveal', 'scoreboard'];

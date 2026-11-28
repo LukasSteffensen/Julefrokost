@@ -1,6 +1,7 @@
 // Game master's phone: runs the game. The TV only shows it.
 // Unlocked with the admin PIN, which is remembered on this phone.
 const socket = io();
+keepConnected(socket); // reconnect right away after a network change (reconnect.js)
 const PIN_KEY = 'julefrokost.adminPin';
 const ROUND_BUTTONS = {
   quiz: 'Start quiz',

@@ -1,5 +1,6 @@
 // Shared screen (TV / laptop).
 const socket = io();
+keepConnected(socket); // reconnect right away after a network change (reconnect.js)
 const $ = (id) => document.getElementById(id);
 const LETTERS = ['A', 'B', 'C', 'D'];
 

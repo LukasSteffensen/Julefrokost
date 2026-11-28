@@ -78,6 +78,11 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   maxHttpBufferSize: 5e6, // room for photo uploads later
+  // A phone that switches network keeps a dead connection that nobody closes.
+  // Pinging every 10 s and giving up after 5 s more notices that in at most
+  // ~15 s (the default is 45 s). public/reconnect.js is usually faster still.
+  pingInterval: 10_000,
+  pingTimeout: 5_000,
 });
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
