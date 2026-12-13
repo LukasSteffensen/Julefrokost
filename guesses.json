@@ -11,6 +11,11 @@
     "unit": "familier"
   },
   {
+    "question": "Hvor mange par blev viet i Danmark i 2025?",
+    "answer": 32624,
+    "unit": "par"
+  },
+  {
     "question": "EKSEMPEL – udskift mig: Hvor mange låger er der i en almindelig julekalender?",
     "answer": 24,
     "unit": "låger"
