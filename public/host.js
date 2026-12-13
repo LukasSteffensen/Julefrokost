@@ -695,7 +695,7 @@ function renderToplistBoard(t) {
     li.className = 'slot' + (slot.by ? ' found' : slot.name ? ' missed' : '');
     if (slot.rank === t.latestRank && !t.revealed) li.classList.add('latest');
     if (slot.by && !wasFound) li.classList.add('pop');
-    li.children[1].textContent = slot.name ?? '';
+    li.children[1].textContent = slot.name ? (slot.artist ? `${slot.name} – ${slot.artist}` : slot.name) : '';
     li.children[2].textContent = slot.by ?? (t.revealed && slot.count !== null ? slot.count : '');
   });
 

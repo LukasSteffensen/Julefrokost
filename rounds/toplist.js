@@ -36,7 +36,7 @@ const SPEED_POINTS_PER_RANK = 3; // higher up the list = worth more: #1 gives th
 
 // Turn-based lists
 const TEAM_SIZE = 3;
-const GUESSES_PER_SIDE = 3; // each player (or team) gets this many tries at the top, unless the list sets "guesses"
+const GUESSES_PER_SIDE = 2; // each player (or team) gets this many tries at the top, unless the list sets "guesses"
 const TURN_TIME_MS = 45_000;
 const RESULT_TIME_MS = 7_000; // the result stays up this long, unless the host skips ahead
 const MIN_POINTS = 100; // on the list, but at the very bottom
@@ -72,6 +72,7 @@ function loadLists() {
         rank: i + 1,
         name: e.name.trim(),
         count: Number.isFinite(e.count) ? e.count : null,
+        artist: typeof e.artist === 'string' && e.artist.trim() ? e.artist.trim() : null,
         keys: keysFor([e.name, ...(Array.isArray(e.alsoAccept) ? e.alsoAccept : [])]),
       }));
     if (entries.length < 2) continue;
@@ -416,6 +417,7 @@ function createToplist(game, sendState) {
         return {
           rank: e.rank,
           name: open ? e.name : null,
+          artist: open ? e.artist : null,
           count: open ? e.count : null,
           by: owner ? sideLabel(owner) : null,
         };
