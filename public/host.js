@@ -305,7 +305,13 @@ function renderGuess(state) {
     const key = `${g.index}/${r.answer}`;
     if (guessCountKey !== key) {
       guessCountKey = key;
-      countUp($('gu-answer'), r.answer, unit);
+      // The guesses come in one at a time; the answer (and the points) last.
+      const answerAt = Numbers.revealAnswerDelayMs(r.guesses.length);
+      $('guess-view').style.setProperty('--answer-delay', `${answerAt / 1000}s`);
+      $('gu-answer').textContent = '\u00a0'; // keeps its height, so the chart doesn't jump
+      setTimeout(() => {
+        if (guessCountKey === key) countUp($('gu-answer'), r.answer, unit);
+      }, answerAt);
       drawGuessChart(r);
     }
     $('gu-working').textContent = r.working ? `(${r.working})` : '';
@@ -394,16 +400,17 @@ function drawGuessChart(r) {
   }
   chart.style.setProperty('--lanes', Math.max(1, laneEnds.length));
 
-  placed.forEach((p, i) => {
+  // Furthest guess first, closest last, so the suspense builds.
+  const order = [...placed].sort((a, b) => Math.abs(b.x - 50) - Math.abs(a.x - 50) || a.g.rank - b.g.rank);
+  placed.forEach((p) => {
     const marker = el('div', `chart-guess chart-dynamic${p.g.closest ? ' closest' : ''}`);
     marker.style.setProperty('--lane', p.lane);
-    marker.style.setProperty('--delay', `${0.4 + i * 0.12}s`);
+    marker.style.setProperty('--delay', `${Numbers.revealGuessDelayMs(order.indexOf(p)) / 1000}s`);
     const label = el('div', 'chart-label');
     label.append(el('b', '', p.g.name), el('span', '', `${p.edge ? (p.x < 50 ? '◀ ' : '') : ''}${shortNumber(p.g.value)}${p.edge && p.x > 50 ? ' ▶' : ''}`));
     marker.append(label, el('span', 'chart-stem'), el('span', 'chart-dot'));
-    marker.style.left = '50%'; // starts on the answer and slides out to its place
+    marker.style.left = `${p.x}%`;
     chart.append(marker);
-    requestAnimationFrame(() => requestAnimationFrame(() => { marker.style.left = `${p.x}%`; }));
   });
 }
 
