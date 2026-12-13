@@ -27,10 +27,10 @@
     "note": "Kilde: Danmarks Statistik, juni 2026 (foreløbigt tal, løbende priser)"
   },
   {
-    "question": "Hvor mange ænder sælges der i Danmark om året?",
-    "answer": "2,4 mio",
-    "unit": "ænder",
-    "note": "Kilde: Din Avis, 2012 (tal fra slagteribranchen)"
+    "question": "Hvor mange kilo hele ænder importerede Danmark i 2025?",
+    "answer": "897444 + 787664",
+    "unit": "kg",
+    "note": "Ferske + frosne. Kilde: Danmarks Statistik, udenrigshandel 2025"
   },
   {
     "question": "Hvor mange kilo risalamande lavede Arla på mejeriet i Slagelse i 2025?",
