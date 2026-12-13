@@ -5,7 +5,7 @@
 //   "491.540.784"   -> 491540784   (dots group thousands)
 //   "491 540 784"   -> 491540784
 //   "2,5"           -> 2.5         (comma is the decimal mark)
-//   "2,5 mio"       -> 2500000     (also: tusind/t/k, mio/million(er), mia/mrd/milliard(er))
+//   "2,5 mio"       -> 2500000     (also: tusind/t/k, mio/million(er), mia/mrd/milliard(er), billion(er))
 //   "491540784 + 144593500" -> 636134284 (only for answers in guesses.json)
 
 (function (root) {
@@ -13,6 +13,7 @@
     [/^(tusinde?|t|k)$/, 1e3],
     [/^(mio\.?|millions?|millioner|m)$/, 1e6],
     [/^(mia\.?|mrd\.?|milliards?|milliarder)$/, 1e9],
+    [/^(bio\.?|billions?|billioner)$/, 1e12], // Danish billion = 1.000 mia
   ];
 
   // Turns "491.540.784" or "2,5" into a JS number, or NaN.
@@ -58,7 +59,7 @@
     if (typeof expr === 'number') return expr;
     const src = String(expr ?? '').toLowerCase();
     const tokens = [];
-    const re = /\s*(?:([()+\-*/×x·])|(\d[\d.,]*(?:\s+\d{3}(?![\d]))*\s*(?:tusinde?|mio\.?|millioner|million|mia\.?|mrd\.?|milliarder|milliard|k|t)?(?![a-zæøå])))/y;
+    const re = /\s*(?:([()+\-*/×x·])|(\d[\d.,]*(?:\s+\d{3}(?![\d]))*\s*(?:tusinde?|mio\.?|millioner|million|mia\.?|mrd\.?|milliarder|milliard|billioner|billion|bio\.?|k|t)?(?![a-zæøå])))/y;
     let pos = 0;
     while (pos < src.length) {
       if (/^\s*$/.test(src.slice(pos))) break;

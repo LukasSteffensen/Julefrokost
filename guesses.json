@@ -21,8 +21,21 @@
     "unit": "gange"
   },
   {
-    "question": "EKSEMPEL – udskift mig: Hvor mange låger er der i en almindelig julekalender?",
-    "answer": 24,
-    "unit": "låger"
+    "question": "Hvor stort var Danmarks BNP i 2025?",
+    "answer": "3119 mia",
+    "unit": "kr.",
+    "note": "Kilde: Danmarks Statistik, juni 2026 (foreløbigt tal, løbende priser)"
+  },
+  {
+    "question": "Hvor mange ænder sælges der i Danmark om året?",
+    "answer": "2,4 mio",
+    "unit": "ænder",
+    "note": "Kilde: Din Avis, 2012 (tal fra slagteribranchen)"
+  },
+  {
+    "question": "Hvor mange kilo risalamande lavede Arla på mejeriet i Slagelse i 2025?",
+    "answer": 1620601,
+    "unit": "kg",
+    "note": "Kilde: Fødevareforbundet NNF, august 2026"
   }
 ]
