@@ -533,7 +533,7 @@ function renderToplistIntro(t) {
       ['⏱️', `${rules.speedSeconds / 60} minutter på uret`, `En liste med ${n} svar er skjult på skærmen. Find så mange af dem, som du kan.`],
       ['📱', 'Skriv dine gæt på telefonen', 'Så mange du vil. Et forkert gæt koster ingenting.'],
       ['⚡', 'Den første, der skriver det, får det', 'Hvert svar kan kun tages én gang, så vær hurtig.'],
-      ['⭐', 'Sjældne svar giver mere', 'Jo længere nede på listen et svar ligger, jo flere point giver det.'],
+      ['⭐', 'Toppen giver mest', 'Jo højere oppe på listen et svar ligger, jo flere point giver det. Nr. 1 giver flest.'],
     ];
   } else {
     kicker = alone ? 'Turrunde · alle mod alle' : `Holdrunde · hold på ${rules.teamSize}`;
@@ -695,7 +695,7 @@ function renderToplistBoard(t) {
     li.className = 'slot' + (slot.by ? ' found' : slot.name ? ' missed' : '');
     if (slot.rank === t.latestRank && !t.revealed) li.classList.add('latest');
     if (slot.by && !wasFound) li.classList.add('pop');
-    li.children[1].textContent = slot.name ?? '';
+    li.children[1].textContent = slot.name ? (slot.artist ? `${slot.name} – ${slot.artist}` : slot.name) : '';
     li.children[2].textContent = slot.by ?? (t.revealed && slot.count !== null ? slot.count : '');
   });
 
