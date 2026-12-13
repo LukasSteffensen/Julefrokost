@@ -32,7 +32,7 @@ const MAX_GUESS_LENGTH = 60;
 // Speed lists
 const SPEED_TIME_MS = 120_000;
 const SPEED_BASE_POINTS = 150;
-const SPEED_POINTS_PER_RANK = 3; // further down the list = harder to think of = worth more
+const SPEED_POINTS_PER_RANK = 3; // higher up the list = worth more: #1 gives the most, the last entry the least
 
 // Turn-based lists
 const TEAM_SIZE = 3;
@@ -269,7 +269,7 @@ function createToplist(game, sendState) {
     const matches = findEntries(current(), text);
     const entry = matches.find((e) => !claims.has(e.rank));
     if (entry) {
-      const points = SPEED_BASE_POINTS + SPEED_POINTS_PER_RANK * entry.rank;
+      const points = SPEED_BASE_POINTS + SPEED_POINTS_PER_RANK * (current().entries.length - entry.rank + 1);
       const side = { name: null, memberIds: [playerId] };
       claims.set(entry.rank, side);
       award(side, points, entry.rank);
