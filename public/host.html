@@ -89,10 +89,14 @@
       <div class="guess-answer">
         <p class="muted">Svaret er</p>
         <p id="gu-answer" class="guess-answer-number"></p>
-        <p id="gu-working" class="muted"></p>
-        <p id="gu-note" class="muted"></p>
+        <p class="muted"><span id="gu-working"></span> <span id="gu-note"></span></p>
       </div>
-      <ol id="gu-list" class="scores guess-list"></ol>
+      <!-- Every guess on a line, with the right answer in the middle -->
+      <div id="gu-chart" class="guess-chart">
+        <span class="chart-side low">For lavt</span>
+        <span class="chart-side high">For højt</span>
+      </div>
+      <ol id="gu-list" class="guess-points"></ol>
     </div>
     <div class="stage-footer">
       <p id="gu-status" class="muted"></p>

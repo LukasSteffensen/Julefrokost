@@ -108,14 +108,17 @@ function createGuess(game, sendState) {
       if (!player) continue;
       rows.push({ player, value: g.value, off: Math.abs(g.value - answer), factor: closeness(g.value, answer) });
     }
-    rows.sort((a, b) => a.off - b.off);
+    // Closest by ratio, like the points and the chart; the plain distance only
+    // decides when the ratio can't (an answer of 0 or less).
+    const compare = (a, b) => (a.factor === b.factor ? a.off - b.off : a.factor - b.factor);
+    rows.sort(compare);
 
-    const bestOff = rows.length ? rows[0].off : null;
+    const best = rows[0];
+    const winners = rows.filter((r) => compare(r, best) === 0).length;
     let rank = 0;
     rows.forEach((row, i) => {
-      if (i === 0 || row.off !== rows[i - 1].off) rank = i + 1; // ties share a place
-      const closest = row.off === bestOff;
-      const winners = rows.filter((r) => r.off === bestOff).length;
+      if (i === 0 || compare(row, rows[i - 1]) !== 0) rank = i + 1; // ties share a place
+      const closest = compare(row, best) === 0;
       const points =
         Math.round(CLOSE_POINTS * Math.max(0, 1 - row.factor)) + (closest ? Math.round(CLOSEST_POINTS / winners) : 0);
       row.player.score += points;
