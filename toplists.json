@@ -5,6 +5,7 @@
     "description": "Sange og salmer i kategorierne Julesange og Julesalmer på dansk Wikipedia (plus tre julesange fra Wikidata), sorteret efter sidevisninger på dansk Wikipedia 1. november – 31. december 2025.",
     "prompt": "Julesange og julesalmer, danske og udenlandske",
     "mode": "turns",
+    "guesses": 2,
     "strict": false,
     "unit": "sidevisninger",
     "source": "Dansk Wikipedia (Kategori:Julesange, Kategori:Julesalmer) og Wikimedia Pageviews API",

@@ -36,7 +36,7 @@ const SPEED_POINTS_PER_RANK = 3; // higher up the list = worth more: #1 gives th
 
 // Turn-based lists
 const TEAM_SIZE = 3;
-const GUESSES_PER_SIDE = 3; // each player (or team) gets this many tries at the top
+const GUESSES_PER_SIDE = 3; // each player (or team) gets this many tries at the top, unless the list sets "guesses"
 const TURN_TIME_MS = 45_000;
 const RESULT_TIME_MS = 7_000; // the result stays up this long, unless the host skips ahead
 const MIN_POINTS = 100; // on the list, but at the very bottom
@@ -80,6 +80,7 @@ function loadLists() {
       prompt: typeof list.prompt === 'string' ? list.prompt : '',
       mode: !MODES.includes(list.mode) ? 'speed' : list.mode === 'teams' && !TEAMS_ENABLED ? 'turns' : list.mode,
       strict: list.strict === true, // true: no typos forgiven (Sofia is not Sofie)
+      guesses: Number.isInteger(list.guesses) && list.guesses > 0 ? list.guesses : GUESSES_PER_SIDE,
       entries,
     });
   }
@@ -235,7 +236,7 @@ function createToplist(game, sendState) {
     }
     // Everyone aims for the top, round after round in the same order.
     const order = mode === 'turns' ? sides : shuffle(sides);
-    for (let i = 0; i < GUESSES_PER_SIDE; i++) turns.push(...order.map((side) => ({ side })));
+    for (let i = 0; i < current().guesses; i++) turns.push(...order.map((side) => ({ side })));
     if (freshTeams) {
       // Give everyone a moment to find their team before the first turn.
       game.phase = 'toplist-teams';
@@ -391,7 +392,7 @@ function createToplist(game, sendState) {
       rules: {
         speedSeconds: SPEED_TIME_MS / 1000,
         turnSeconds: TURN_TIME_MS / 1000,
-        guessesPerSide: GUESSES_PER_SIDE,
+        guessesPerSide: list.guesses,
         teamSize: TEAM_SIZE,
         maxPoints: MAX_POINTS,
       },
