@@ -95,6 +95,8 @@ socket.on('state', (state) => {
   $('challenge-view').hidden = !inChallenge;
   const inToplist = state.phase.startsWith('toplist');
   $('toplist-view').hidden = !inToplist;
+  const inGuess = state.phase === 'guess' || state.phase === 'guess-reveal';
+  $('guess-view').hidden = !inGuess;
   const inFriends = state.phase.startsWith('friends-');
   $('friends-view').hidden = !inFriends;
   $('scoreboard-view').hidden = state.phase !== 'scoreboard';
@@ -104,6 +106,7 @@ socket.on('state', (state) => {
   else if (inFinale) renderFinale(state);
   else if (inQuiz) renderQuiz(state);
   else if (inQuote) renderQuote(state);
+  else if (inGuess) renderGuess(state);
   else if (inChallenge) renderChallenge(state);
   else if (inToplist) renderToplist(state);
   else if (inFriends) renderFriends(state);
@@ -165,6 +168,7 @@ $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
 $('start-toplist').addEventListener('click', () => startRound('toplist'));
 $('start-friends').addEventListener('click', () => startRound('friends'));
+$('start-guess').addEventListener('click', () => startRound('guess'));
 $('start-finale').addEventListener('click', () => startRound('finale'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
@@ -281,6 +285,145 @@ function showFeatured(guess) {
   $('qt-featured-name').textContent = guess.name;
   $('qt-featured-text').textContent = `“${guess.text}”`;
 }
+
+// ---------- Guessing: closest number wins ----------
+
+let guessCountKey = ''; // the answer counts up once per question, not on every update
+
+function renderGuess(state) {
+  const g = state.guess;
+  const r = g.reveal;
+  const isLast = g.index === g.total - 1;
+  const unit = g.unit ? ` ${g.unit}` : '';
+
+  $('gu-meta').textContent = `Gætteleg · Spørgsmål ${g.index + 1} af ${g.total}`;
+  $('gu-text').textContent = g.question;
+  $('gu-reveal').hidden = !r;
+  $('guess-view').classList.toggle('revealed', Boolean(r));
+
+  if (r) {
+    const key = `${g.index}/${r.answer}`;
+    if (guessCountKey !== key) {
+      guessCountKey = key;
+      countUp($('gu-answer'), r.answer, unit);
+      drawGuessChart(r);
+    }
+    $('gu-working').textContent = r.working ? `(${r.working})` : '';
+    $('gu-chart').hidden = r.guesses.length === 0;
+    $('gu-note').textContent = r.note;
+    $('gu-list').replaceChildren(
+      ...r.guesses.map((guess) => {
+        const li = document.createElement('li');
+        if (!guess.closest) li.classList.add('not-closest');
+        li.append(el('b', '', guess.name), el('span', 'score', `+${guess.points}`));
+        return li;
+      })
+    );
+    if (r.guesses.length === 0) $('gu-list').replaceChildren(el('li', 'not-closest', 'Ingen nåede at gætte!'));
+  } else {
+    guessCountKey = '';
+  }
+
+  const connected = state.players.filter((p) => p.connected).length;
+  $('gu-status').textContent = r ? '' : `${g.answeredIds.length} af ${connected} har gættet`;
+  $('gu-next').textContent = !r ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste spørgsmål';
+
+  durationMs = g.durationMs;
+  deadline = r ? 0 : performance.now() + g.remainingMs;
+}
+
+// ---- The chart: the right answer in the middle, every guess placed by how far off it is ----
+// The scale is by ratio (log), like the points: twice too high is as far right
+// as half is to the left. Guesses further off than MAX_FACTOR sit at the edge.
+const MAX_FACTOR = 20;
+const TICK_FACTORS = [1.05, 1.1, 1.25, 1.5, 2, 3, 5, 10, 20];
+
+function shortNumber(n) {
+  const abs = Math.abs(n);
+  const short = (v, word) => `${Numbers.formatNumber(Number(v.toPrecision(3)))} ${word}`;
+  if (abs >= 1e9) return short(n / 1e9, 'mia');
+  if (abs >= 1e6) return short(n / 1e6, 'mio');
+  return Numbers.formatNumber(abs >= 100 ? Math.round(n) : Number(n.toPrecision(3)));
+}
+
+function drawGuessChart(r) {
+  const chart = $('gu-chart');
+  chart.querySelectorAll('.chart-dynamic').forEach((n) => n.remove());
+  const answer = r.answer;
+  const useRatio = answer > 0;
+
+  // Where on the line each guess goes, from -1 (far left) to 1 (far right).
+  const offsets = r.guesses.map((g) => {
+    if (!useRatio) return g.value - answer;
+    return g.value > 0 ? Math.log10(g.value / answer) : -Infinity;
+  });
+  const finite = offsets.filter(Number.isFinite).map(Math.abs);
+  const cap = useRatio ? Math.log10(MAX_FACTOR) : Infinity;
+  const widest = Math.max(useRatio ? Math.log10(1.05) : 1, ...finite.map((o) => Math.min(o, cap)));
+  const range = widest * 1.12; // a little room at the edges
+  const toX = (o) => 50 + 50 * Math.max(-1, Math.min(1, o / range)) * 0.94;
+
+  // Tick marks at round factors, so the scale can be read.
+  if (useRatio) {
+    const ticks = TICK_FACTORS.filter((f) => Math.log10(f) <= range * 0.98);
+    for (const f of ticks.slice(-3)) {
+      for (const dir of [-1, 1]) {
+        const pct = dir > 0 ? (f - 1) * 100 : (1 - 1 / f) * 100;
+        const tick = el('span', 'chart-tick chart-dynamic', `${dir > 0 ? '+' : '−'}${Math.round(pct)} %`);
+        tick.style.left = `${toX(dir * Math.log10(f))}%`;
+        chart.append(tick);
+      }
+    }
+  }
+
+  const line = el('div', 'chart-answer chart-dynamic');
+  line.append(el('span', 'chart-answer-label', shortNumber(answer)));
+  chart.append(line);
+
+  // Names sit in lanes above the line, so labels close to each other don't overlap.
+  const placed = r.guesses
+    .map((g, i) => ({ g, x: toX(offsets[i]), edge: Math.abs(offsets[i]) / range > 1 }))
+    .sort((a, b) => a.x - b.x);
+  const laneEnds = [];
+  const GAP = 11; // % of the width one label needs
+  for (const p of placed) {
+    let lane = laneEnds.findIndex((end) => p.x - end >= GAP);
+    if (lane === -1) lane = laneEnds.length;
+    laneEnds[lane] = p.x;
+    p.lane = lane;
+  }
+  chart.style.setProperty('--lanes', Math.max(1, laneEnds.length));
+
+  placed.forEach((p, i) => {
+    const marker = el('div', `chart-guess chart-dynamic${p.g.closest ? ' closest' : ''}`);
+    marker.style.setProperty('--lane', p.lane);
+    marker.style.setProperty('--delay', `${0.4 + i * 0.12}s`);
+    const label = el('div', 'chart-label');
+    label.append(el('b', '', p.g.name), el('span', '', `${p.edge ? (p.x < 50 ? '◀ ' : '') : ''}${shortNumber(p.g.value)}${p.edge && p.x > 50 ? ' ▶' : ''}`));
+    marker.append(label, el('span', 'chart-stem'), el('span', 'chart-dot'));
+    marker.style.left = '50%'; // starts on the answer and slides out to its place
+    chart.append(marker);
+    requestAnimationFrame(() => requestAnimationFrame(() => { marker.style.left = `${p.x}%`; }));
+  });
+}
+
+// The answer rolls up to its value, for a bit of drama.
+function countUp(node, target, unit) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ms = reduced ? 0 : 1600;
+  const start = performance.now();
+  const decimals = Number.isInteger(target);
+  function frame(now) {
+    const t = ms ? Math.min(1, (now - start) / ms) : 1;
+    const eased = 1 - Math.pow(1 - t, 3);
+    const value = t === 1 ? target : decimals ? Math.round(target * eased) : target * eased;
+    node.textContent = Numbers.formatNumber(value) + unit;
+    if (t < 1 && node.isConnected) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+$('gu-next').addEventListener('click', () => socket.emit('host:next'));
 
 // ---------- Challenge: category duels ----------
 
@@ -582,7 +725,7 @@ $('tl-next').addEventListener('click', () => socket.emit('host:next'));
 
 // Space / Enter / right arrow also move the round forward.
 document.addEventListener('keydown', (e) => {
-  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view', 'friends-view', 'intro-view', 'finale-view'].some((id) => !$(id).hidden);
+  const playing = ['quiz-view', 'quote-view', 'guess-view', 'challenge-view', 'toplist-view', 'friends-view', 'intro-view', 'finale-view'].some((id) => !$(id).hidden);
   if (!isAdmin || !playing || e.target.closest('button')) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();
@@ -935,9 +1078,9 @@ function renderFriendsResult(state) {
 
 $('bf-next').addEventListener('click', () => socket.emit('host:next'));
 
-// ---------- Rules before a quiz, quotes or duel round ----------
+// ---------- Rules before a quiz, quotes, guessing or duel round ----------
 
-const INTRO_PHASES = ['quiz-intro', 'quote-intro', 'challenge-intro'];
+const INTRO_PHASES = ['quiz-intro', 'quote-intro', 'challenge-intro', 'guess-intro'];
 let introKey = '';
 
 function renderRoundIntro(state) {
@@ -966,6 +1109,17 @@ function renderRoundIntro(state) {
       ['⏱️', `${rules.seconds} sekunder pr. citat`, 'Du har ét svar pr. citat.'],
       ['✍️', 'Små stavefejl er okay', 'Én stavefejl er tilladt i lange ord.'],
       ['⭐', `${rules.basePoints} point + op til ${rules.speedPoints} for hurtighed`, 'Og de sjoveste forkerte svar bliver vist frem bagefter.'],
+    ];
+  } else if (state.phase === 'guess-intro') {
+    const { total, rules } = state.guess;
+    kicker = `Gætteleg · ${total} spørgsmål`;
+    title = 'Gæt et tal';
+    sub = 'Ingen ved det præcist. Den, der kommer tættest på, vinder.';
+    steps = [
+      ['🔢', 'Svaret er altid et tal', 'Spørgsmålet vises her. Skriv dit bedste gæt på telefonen, f.eks. 1.200 eller 2,5 mio.'],
+      ['⏱️', `${rules.seconds} sekunder pr. spørgsmål`, 'Du har ét gæt pr. spørgsmål, så tænk dig om.'],
+      ['📏', `Op til ${rules.closePoints} point for at være tæt på`, 'Point efter hvor mange procent du rammer ved siden af. 10 gange for højt eller lavt giver 0.'],
+      ['🎯', `${rules.closestPoints} ekstra til den, der er tættest på`, 'Står flere lige, deler de bonussen.'],
     ];
   } else {
     const c = state.challenge;

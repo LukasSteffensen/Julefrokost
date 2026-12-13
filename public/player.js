@@ -3,7 +3,7 @@ const socket = io();
 keepConnected(socket); // reconnect right away after a network change (reconnect.js)
 const STORAGE_KEY = 'julefrokost.playerId';
 const LETTERS = ['A', 'B', 'C', 'D'];
-const VIEWS = ['join', 'lobby', 'question', 'quote', 'challenge', 'toplist', 'friends', 'info', 'reveal', 'scoreboard'];
+const VIEWS = ['join', 'lobby', 'question', 'quote', 'guess', 'challenge', 'toplist', 'friends', 'info', 'reveal', 'scoreboard'];
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $('status');
@@ -87,12 +87,15 @@ socket.on('kicked', () => {
 
 // ---------- Rendering: the server decides what the phone shows ----------
 
+let lastState = null;
+
 socket.on('state', (state) => {
+  lastState = state;
   if (!myId) return;
   const me = state.players.find((p) => p.id === myId);
   if (!me) return;
 
-  if (state.phase === 'quiz-intro' || state.phase === 'quote-intro' || state.phase === 'challenge-intro') renderIntro(state);
+  if (['quiz-intro', 'quote-intro', 'challenge-intro', 'guess-intro'].includes(state.phase)) renderIntro(state);
   else if (state.phase === 'finale') renderFinale(state);
   else if (state.phase === 'question') renderQuestion(state);
   else if (state.phase === 'reveal') {
@@ -101,7 +104,9 @@ socket.on('state', (state) => {
   } else if (state.phase === 'quote') renderQuote(state);
   else if (state.phase === 'quote-reveal') {
     renderReveal(me, state.you.quote.result, state.quote.reveal.answer);
-  } else if (state.phase.startsWith('challenge-')) renderChallenge(state, me);
+  } else if (state.phase === 'guess') renderGuess(state);
+  else if (state.phase === 'guess-reveal') renderGuessReveal(state, me);
+  else if (state.phase.startsWith('challenge-')) renderChallenge(state, me);
   else if (state.phase.startsWith('toplist')) renderToplist(state, me);
   else if (state.phase.startsWith('friends-')) renderFriends(state, me);
   else if (state.phase === 'scoreboard') renderScoreboard(state, me);
@@ -159,6 +164,68 @@ function renderQuote(state) {
   $('pt-locked').hidden = sent === null;
   $('pt-locked').textContent = sent === null ? '' : `Låst: “${sent}”. Venter på de andre…`;
   show('quote');
+}
+
+// ---------- Guessing: type a number ----------
+
+let shownGuess = -1; // so a state update doesn't wipe what the player is typing
+let guessUnit = '';
+
+function renderGuess(state) {
+  const g = state.guess;
+  const sent = state.you.guess.guess;
+
+  $('pg-meta').textContent = `Gæt ${g.index + 1} af ${g.total}`;
+  $('pg-text').textContent = g.question;
+
+  if (shownGuess !== g.index) {
+    shownGuess = g.index;
+    $('pg-input').value = '';
+    setGuessUnit('');
+  }
+  for (const id of ['pg-input', 'pg-units', 'pg-preview', 'pg-send']) $(id).hidden = sent !== null;
+  $('pg-locked').hidden = sent === null;
+  $('pg-locked').textContent = sent === null ? '' : `Låst: ${sent.valueText}${g.unit ? ` ${g.unit}` : ''}. Venter på de andre…`;
+  updateGuessPreview();
+  show('guess');
+}
+
+// What the phone will send: the typed number plus the chosen tusind/mio/mia.
+function guessText() {
+  const typed = $('pg-input').value.trim();
+  return typed && guessUnit && !/[a-zæøå]\s*$/i.test(typed) ? `${typed} ${guessUnit}` : typed;
+}
+
+function setGuessUnit(suffix) {
+  guessUnit = suffix;
+  for (const btn of $('pg-units').querySelectorAll('button')) btn.classList.toggle('chosen', btn.dataset.suffix === suffix);
+  updateGuessPreview();
+}
+
+// Shows the number in full, so "636 mio" or "491540784" is easy to check before locking.
+function updateGuessPreview() {
+  const text = guessText();
+  const value = Numbers.parseNumber(text);
+  const preview = $('pg-preview');
+  if (!text) preview.textContent = '';
+  else if (Number.isFinite(value)) preview.textContent = `= ${Numbers.formatNumber(value)}${lastState?.guess?.unit ? ` ${lastState.guess.unit}` : ''}`;
+  else preview.textContent = 'Skriv et tal, f.eks. 2,5 eller 1.200';
+  preview.classList.toggle('bad', Boolean(text) && !Number.isFinite(value));
+}
+
+function renderGuessReveal(state, me) {
+  shownGuess = -1;
+  const r = state.guess.reveal;
+  const mine = state.you.guess;
+  const unit = state.guess.unit ? ` ${state.guess.unit}` : '';
+  let title = 'For langsom!';
+  if (mine.result) title = mine.result.closest ? 'Tættest på! 🎯' : `Nr. ${mine.result.rank} af ${mine.result.of}`;
+  const sub = [
+    `Svaret: ${r.answerText}${unit}`,
+    mine.guess ? `Dit gæt: ${mine.guess.valueText}${unit}` : '',
+    `Dine point: ${me.score}`,
+  ].filter(Boolean).join(' · ');
+  renderInfo(`Gæt ${state.guess.index + 1} af ${state.guess.total}`, title, mine.result ? `+${mine.result.points}` : '', sub);
 }
 
 let shownCategory = null; // so a state update doesn't wipe what the player is typing
@@ -372,6 +439,8 @@ function renderIntro(state) {
     renderInfo('Næste runde', 'Quiz! ❓', '', `${state.quiz.total} spørgsmål. Se reglerne på den store skærm. Du svarer her.`);
   } else if (state.phase === 'quote-intro') {
     renderInfo('Næste runde', 'Citater! 💬', '', 'Se reglerne på den store skærm. Du skriver det manglende ord her.');
+  } else if (state.phase === 'guess-intro') {
+    renderInfo('Næste runde', 'Gætteleg! 🔢', '', `${state.guess.total} spørgsmål, hvor svaret er et tal. Du skriver dit gæt her.`);
   } else {
     renderInfo('Næste runde', 'Dyst! ⚔️', '', `Kategori: ${state.challenge.category}. Tænk over din favorit, mens reglerne bliver læst op.`);
   }
@@ -427,6 +496,25 @@ $('quote-view').addEventListener('submit', (e) => {
   socket.emit('player:quote-answer', text);
   if (navigator.vibrate) navigator.vibrate(30);
 });
+
+$('guess-view').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = guessText();
+  if (!Number.isFinite(Numbers.parseNumber(text))) return updateGuessPreview();
+  socket.emit('player:guess', text, (res) => {
+    if (!res.ok) $('pg-preview').textContent = 'Gættet blev ikke modtaget. Prøv igen.';
+  });
+  if (navigator.vibrate) navigator.vibrate(30);
+});
+
+$('pg-input').addEventListener('input', updateGuessPreview);
+
+for (const btn of $('pg-units').querySelectorAll('button')) {
+  btn.addEventListener('click', () => {
+    setGuessUnit(btn.dataset.suffix);
+    $('pg-input').focus();
+  });
+}
 
 $('toplist-view').addEventListener('submit', (e) => {
   e.preventDefault();

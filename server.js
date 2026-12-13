@@ -20,6 +20,7 @@ const { createChallenge } = require('./rounds/challenge');
 const { createToplist } = require('./rounds/toplist');
 const { createBestFriends } = require('./rounds/bestfriends');
 const { createFinale } = require('./rounds/finale');
+const { createGuess } = require('./rounds/guess');
 
 const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
@@ -99,6 +100,7 @@ const game = {
   // | challenge: 'challenge-write', 'challenge-vote', 'challenge-result'
   // | toplist: 'toplist-intro', 'toplist-teams', 'toplist-speed', 'toplist-turn', 'toplist-result', 'toplist-reveal'
   // | best friends: 'friends-intro', 'friends-play', 'friends-result'
+  // | guessing: 'guess-intro', 'guess', 'guess-reveal'
   // | quiz/quotes/challenge also start with 'quiz-intro' / 'quote-intro' / 'challenge-intro'
   // | finale: 'finale' (the podium at the end of the night)
   phase: 'lobby',
@@ -111,8 +113,9 @@ const quotes = createQuotes(game, sendState);
 const challenge = createChallenge(game, sendState);
 const toplist = createToplist(game, sendState);
 const friends = createBestFriends(game, sendState);
+const guessing = createGuess(game, sendState);
 const finale = createFinale(game, sendState);
-const rounds = { quiz, quotes, challenge, toplist, friends, finale };
+const rounds = { quiz, quotes, challenge, toplist, friends, guess: guessing, finale };
 // Rounds that can't be started yet. Remove a name to switch it back on (and unhide its lobby button).
 const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder examples so far
 
@@ -131,6 +134,7 @@ function publicState() {
     challenge: challenge.publicState(),
     toplist: toplist.publicState(),
     friends: friends.publicState(),
+    guess: guessing.publicState(),
     finale: finale.publicState(),
   };
 }
@@ -147,6 +151,7 @@ function sendState() {
       challenge: challenge.playerState(p.id),
       toplist: toplist.playerState(p.id),
       friends: friends.playerState(p.id),
+      guess: guessing.playerState(p.id),
       finale: finale.playerState(p.id),
     };
     io.to(p.socketId).emit('state', { ...state, you });
@@ -370,6 +375,13 @@ io.on('connection', (socket) => {
   socket.on('player:friends-answer', (text) => {
     const id = socket.data.playerId;
     if (id && game.players.has(id)) friends.answer(id, text);
+  });
+
+  // The reply tells the phone whether the guess could be read as a number.
+  socket.on('player:guess', (text, reply) => {
+    const id = socket.data.playerId;
+    const ok = Boolean(id && game.players.has(id) && guessing.guess(id, text));
+    if (typeof reply === 'function') reply({ ok });
   });
 
   // Test button: proves the phone -> server -> shared screen round trip.

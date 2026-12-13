@@ -37,6 +37,7 @@
         <button id="start-challenge" type="button">Start dyst</button>
         <button id="start-toplist" type="button">Start toplister</button>
         <button id="start-friends" type="button">Start bedste venner</button>
+        <button id="start-guess" type="button">Start gætteleg</button>
         <button id="start-finale" type="button">Kår vinderen 🏆</button>
         <button id="reset-scores" class="quiet" type="button">Nulstil point</button>
       </div>
@@ -76,6 +77,30 @@
     <div class="stage-footer">
       <p id="qt-status" class="muted"></p>
       <button id="qt-next" class="admin-only" type="button">Næste</button>
+    </div>
+  </main>
+
+  <!-- Guessing: a question with a number as the answer + reveal -->
+  <main id="guess-view" class="stage" hidden>
+    <p id="gu-meta" class="muted q-meta"></p>
+    <h1 id="gu-text" class="q-text"></h1>
+    <div class="timer"><div class="timer-bar"></div></div>
+    <div id="gu-reveal" class="guess-reveal" hidden>
+      <div class="guess-answer">
+        <p class="muted">Svaret er</p>
+        <p id="gu-answer" class="guess-answer-number"></p>
+        <p class="muted"><span id="gu-working"></span> <span id="gu-note"></span></p>
+      </div>
+      <!-- Every guess on a line, with the right answer in the middle -->
+      <div id="gu-chart" class="guess-chart">
+        <span class="chart-side low">For lavt</span>
+        <span class="chart-side high">For højt</span>
+      </div>
+      <ol id="gu-list" class="guess-points"></ol>
+    </div>
+    <div class="stage-footer">
+      <p id="gu-status" class="muted"></p>
+      <button id="gu-next" class="admin-only" type="button">Næste</button>
     </div>
   </main>
 
@@ -183,7 +208,7 @@
     </div>
   </main>
 
-  <!-- Rules before a quiz, quotes or duel round -->
+  <!-- Rules before a quiz, quotes, guessing or duel round -->
   <main id="intro-view" class="stage toplist-stage" hidden>
     <section class="tl-intro">
       <p id="in-kicker" class="kicker"></p>
@@ -240,6 +265,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/reconnect.js"></script>
+  <script src="/numbers.js"></script>
   <script src="/host.js"></script>
 </body>
 </html>

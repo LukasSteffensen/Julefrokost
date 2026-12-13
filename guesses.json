@@ -1,0 +1,18 @@
+[
+  {
+    "question": "Hvor stor var entréindtægten for statsstøttede zoologiske haver og akvarier i 2025?",
+    "answer": "491540784 + 144593500",
+    "unit": "kr.",
+    "note": ""
+  },
+  {
+    "question": "Hvor mange børnefamilier er der i Danmark i 2026?",
+    "answer": 790249,
+    "unit": "familier"
+  },
+  {
+    "question": "EKSEMPEL – udskift mig: Hvor mange låger er der i en almindelig julekalender?",
+    "answer": 24,
+    "unit": "låger"
+  }
+]

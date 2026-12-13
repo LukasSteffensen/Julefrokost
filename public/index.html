@@ -44,6 +44,22 @@
       <p id="pt-locked" class="muted" hidden></p>
     </form>
 
+    <!-- Guessing: type a number -->
+    <form id="guess-view" hidden>
+      <p id="pg-meta" class="muted"></p>
+      <h2 id="pg-text"></h2>
+      <input id="pg-input" inputmode="decimal" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Dit gæt" required>
+      <div id="pg-units" class="unit-chips">
+        <button type="button" data-suffix="">Tal</button>
+        <button type="button" data-suffix="tusind">tusind</button>
+        <button type="button" data-suffix="mio">mio</button>
+        <button type="button" data-suffix="mia">mia</button>
+      </div>
+      <p id="pg-preview" class="guess-preview"></p>
+      <button id="pg-send" type="submit">Lås gæt</button>
+      <p id="pg-locked" class="muted" hidden></p>
+    </form>
+
     <!-- Challenge: write an answer, then vote in the duels -->
     <section id="challenge-view" hidden>
       <p id="pc-meta" class="muted"></p>
@@ -110,6 +126,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/reconnect.js"></script>
+  <script src="/numbers.js"></script>
   <script src="/player.js"></script>
 </body>
 </html>
