@@ -6,6 +6,11 @@
     "note": ""
   },
   {
+    "question": "Hvor mange børnefamilier er der i Danmark i 2026?",
+    "answer": 790249,
+    "unit": "familier"
+  },
+  {
     "question": "EKSEMPEL – udskift mig: Hvor mange låger er der i en almindelig julekalender?",
     "answer": 24,
     "unit": "låger"
