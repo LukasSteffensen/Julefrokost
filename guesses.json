@@ -16,6 +16,11 @@
     "unit": "par"
   },
   {
+    "question": "Hvor mange gange kontaktede danskerne deres læge i 2025 samlet?",
+    "answer": 42742670,
+    "unit": "gange"
+  },
+  {
     "question": "EKSEMPEL – udskift mig: Hvor mange låger er der i en almindelig julekalender?",
     "answer": 24,
     "unit": "låger"
