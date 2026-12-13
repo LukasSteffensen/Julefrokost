@@ -213,9 +213,27 @@ function updateGuessPreview() {
   preview.classList.toggle('bad', Boolean(text) && !Number.isFinite(value));
 }
 
+// The phone waits with the result until the big screen has shown the answer.
+let guessRevealKey = '';
+let guessRevealAt = 0;
+let guessRevealTimer = null;
+
 function renderGuessReveal(state, me) {
   shownGuess = -1;
   const r = state.guess.reveal;
+  const key = `${state.guess.index}/${r.answer}`;
+  if (guessRevealKey !== key) {
+    guessRevealKey = key;
+    guessRevealAt = Date.now() + Numbers.revealAnswerDelayMs(r.guesses.length);
+    clearTimeout(guessRevealTimer);
+    guessRevealTimer = setTimeout(() => {
+      if (lastState?.phase === 'guess-reveal') renderGuessReveal(lastState, lastState.players.find((p) => p.id === myId) ?? me);
+    }, guessRevealAt - Date.now() + 50);
+  }
+  if (Date.now() < guessRevealAt) {
+    renderInfo(`Gæt ${state.guess.index + 1} af ${state.guess.total}`, 'Kig på skærmen 👀', '', 'Gættene bliver vist et ad gangen…');
+    return;
+  }
   const mine = state.you.guess;
   const unit = state.guess.unit ? ` ${state.guess.unit}` : '';
   let title = 'For langsom!';

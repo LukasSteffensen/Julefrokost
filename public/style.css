@@ -983,8 +983,7 @@ body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
   bottom: 0;
   width: 0;
   height: calc(var(--lane) * var(--lane-h) + 54px);
-  transition: left 1.1s cubic-bezier(0.2, 1, 0.3, 1) var(--delay);
-  animation: view-in 0.3s ease-out var(--delay) both;
+  animation: fade-in 0.9s ease-out var(--delay) both;
   z-index: 1;
 }
 .chart-dot {
@@ -1017,4 +1016,8 @@ body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
 .chart-guess.closest .chart-label { background: var(--gold); color: #111; }
 .chart-guess.closest .chart-label span { color: #3d3210; }
 .chart-guess.closest .chart-dot { background: var(--gold); }
-@media (prefers-reduced-motion: reduce) { .chart-guess { transition: none; } }
+@keyframes fade-in { from { opacity: 0; } }
+/* The right answer, its line on the chart and the points wait until every guess is shown */
+#guess-view .guess-answer,
+#guess-view .chart-answer,
+#guess-view .guess-points { animation: fade-in 1.2s ease-out var(--answer-delay, 0s) both; }

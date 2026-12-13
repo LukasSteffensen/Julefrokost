@@ -112,7 +112,15 @@
     return String(expr).replace(/\d[\d.,]*/g, (num) => formatNumber(parseNumber(num)) || num);
   }
 
-  const api = { parseNumber, evaluate, formatNumber, formatExpression };
+  // Timing of the guessing round's reveal, shared by the big screen and the
+  // phones: the guesses fade in one at a time, then the right answer.
+  const REVEAL_FIRST_MS = 400;
+  const REVEAL_STEP_MS = 1100;
+  const REVEAL_PAUSE_MS = 700; // a breath before the answer
+  const revealGuessDelayMs = (i) => REVEAL_FIRST_MS + i * REVEAL_STEP_MS;
+  const revealAnswerDelayMs = (count) => (count ? revealGuessDelayMs(count - 1) + REVEAL_STEP_MS + REVEAL_PAUSE_MS : REVEAL_FIRST_MS);
+
+  const api = { parseNumber, evaluate, formatNumber, formatExpression, revealGuessDelayMs, revealAnswerDelayMs };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Numbers = api;
 })(typeof window !== 'undefined' ? window : globalThis);
