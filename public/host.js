@@ -95,6 +95,8 @@ socket.on('state', (state) => {
   $('challenge-view').hidden = !inChallenge;
   const inToplist = state.phase.startsWith('toplist');
   $('toplist-view').hidden = !inToplist;
+  const inGuess = state.phase === 'guess' || state.phase === 'guess-reveal';
+  $('guess-view').hidden = !inGuess;
   const inFriends = state.phase.startsWith('friends-');
   $('friends-view').hidden = !inFriends;
   $('scoreboard-view').hidden = state.phase !== 'scoreboard';
@@ -104,6 +106,7 @@ socket.on('state', (state) => {
   else if (inFinale) renderFinale(state);
   else if (inQuiz) renderQuiz(state);
   else if (inQuote) renderQuote(state);
+  else if (inGuess) renderGuess(state);
   else if (inChallenge) renderChallenge(state);
   else if (inToplist) renderToplist(state);
   else if (inFriends) renderFriends(state);
@@ -165,6 +168,7 @@ $('start-quotes').addEventListener('click', () => startRound('quotes'));
 $('start-challenge').addEventListener('click', () => startRound('challenge'));
 $('start-toplist').addEventListener('click', () => startRound('toplist'));
 $('start-friends').addEventListener('click', () => startRound('friends'));
+$('start-guess').addEventListener('click', () => startRound('guess'));
 $('start-finale').addEventListener('click', () => startRound('finale'));
 
 $('reset-scores').addEventListener('click', () => socket.emit('host:reset-scores'));
@@ -281,6 +285,74 @@ function showFeatured(guess) {
   $('qt-featured-name').textContent = guess.name;
   $('qt-featured-text').textContent = `“${guess.text}”`;
 }
+
+// ---------- Guessing: closest number wins ----------
+
+let guessCountKey = ''; // the answer counts up once per question, not on every update
+
+function renderGuess(state) {
+  const g = state.guess;
+  const r = g.reveal;
+  const isLast = g.index === g.total - 1;
+  const unit = g.unit ? ` ${g.unit}` : '';
+
+  $('gu-meta').textContent = `Gætteleg · Spørgsmål ${g.index + 1} af ${g.total}`;
+  $('gu-text').textContent = g.question;
+  $('gu-reveal').hidden = !r;
+
+  if (r) {
+    const key = `${g.index}/${r.answer}`;
+    if (guessCountKey !== key) {
+      guessCountKey = key;
+      countUp($('gu-answer'), r.answer, unit);
+    }
+    $('gu-working').textContent = r.working ? `(${r.working})` : '';
+    $('gu-note').textContent = r.note;
+    $('gu-list').replaceChildren(
+      ...r.guesses.map((guess) => {
+        const li = document.createElement('li');
+        if (!guess.closest) li.classList.add('not-closest');
+        const off = guess.percent === null || guess.percent === 0 ? 'præcis!'
+          : `${Math.abs(guess.percent)} % for ${guess.percent > 0 ? 'højt' : 'lavt'}`;
+        li.append(
+          el('span', '', guess.name),
+          el('span', 'guess-value', `${guess.valueText}${unit}`),
+          el('span', 'guess-off muted', off),
+          el('span', 'score', `+${guess.points}`)
+        );
+        return li;
+      })
+    );
+    if (r.guesses.length === 0) $('gu-list').replaceChildren(el('li', 'not-closest', 'Ingen nåede at gætte!'));
+  } else {
+    guessCountKey = '';
+  }
+
+  const connected = state.players.filter((p) => p.connected).length;
+  $('gu-status').textContent = r ? '' : `${g.answeredIds.length} af ${connected} har gættet`;
+  $('gu-next').textContent = !r ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste spørgsmål';
+
+  durationMs = g.durationMs;
+  deadline = r ? 0 : performance.now() + g.remainingMs;
+}
+
+// The answer rolls up to its value, for a bit of drama.
+function countUp(node, target, unit) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ms = reduced ? 0 : 1600;
+  const start = performance.now();
+  const decimals = Number.isInteger(target);
+  function frame(now) {
+    const t = ms ? Math.min(1, (now - start) / ms) : 1;
+    const eased = 1 - Math.pow(1 - t, 3);
+    const value = t === 1 ? target : decimals ? Math.round(target * eased) : target * eased;
+    node.textContent = Numbers.formatNumber(value) + unit;
+    if (t < 1 && node.isConnected) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+$('gu-next').addEventListener('click', () => socket.emit('host:next'));
 
 // ---------- Challenge: category duels ----------
 
@@ -582,7 +654,7 @@ $('tl-next').addEventListener('click', () => socket.emit('host:next'));
 
 // Space / Enter / right arrow also move the round forward.
 document.addEventListener('keydown', (e) => {
-  const playing = ['quiz-view', 'quote-view', 'challenge-view', 'toplist-view', 'friends-view', 'intro-view', 'finale-view'].some((id) => !$(id).hidden);
+  const playing = ['quiz-view', 'quote-view', 'guess-view', 'challenge-view', 'toplist-view', 'friends-view', 'intro-view', 'finale-view'].some((id) => !$(id).hidden);
   if (!isAdmin || !playing || e.target.closest('button')) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();
@@ -935,9 +1007,9 @@ function renderFriendsResult(state) {
 
 $('bf-next').addEventListener('click', () => socket.emit('host:next'));
 
-// ---------- Rules before a quiz, quotes or duel round ----------
+// ---------- Rules before a quiz, quotes, guessing or duel round ----------
 
-const INTRO_PHASES = ['quiz-intro', 'quote-intro', 'challenge-intro'];
+const INTRO_PHASES = ['quiz-intro', 'quote-intro', 'challenge-intro', 'guess-intro'];
 let introKey = '';
 
 function renderRoundIntro(state) {
@@ -966,6 +1038,17 @@ function renderRoundIntro(state) {
       ['⏱️', `${rules.seconds} sekunder pr. citat`, 'Du har ét svar pr. citat.'],
       ['✍️', 'Små stavefejl er okay', 'Én stavefejl er tilladt i lange ord.'],
       ['⭐', `${rules.basePoints} point + op til ${rules.speedPoints} for hurtighed`, 'Og de sjoveste forkerte svar bliver vist frem bagefter.'],
+    ];
+  } else if (state.phase === 'guess-intro') {
+    const { total, rules } = state.guess;
+    kicker = `Gætteleg · ${total} spørgsmål`;
+    title = 'Gæt et tal';
+    sub = 'Ingen ved det præcist. Den, der kommer tættest på, vinder.';
+    steps = [
+      ['🔢', 'Svaret er altid et tal', 'Spørgsmålet vises her. Skriv dit bedste gæt på telefonen, f.eks. 1.200 eller 2,5 mio.'],
+      ['⏱️', `${rules.seconds} sekunder pr. spørgsmål`, 'Du har ét gæt pr. spørgsmål, så tænk dig om.'],
+      ['📏', `Op til ${rules.closePoints} point for at være tæt på`, 'Point efter hvor mange procent du rammer ved siden af. 10 gange for højt eller lavt giver 0.'],
+      ['🎯', `${rules.closestPoints} ekstra til den, der er tættest på`, 'Står flere lige, deler de bonussen.'],
     ];
   } else {
     const c = state.challenge;

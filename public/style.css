@@ -873,3 +873,31 @@ body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
 }
 
 .phone.admin .finale-button { background: var(--gold); color: #111; }
+
+/* ---------- Guessing round ---------- */
+
+.unit-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.phone .unit-chips button { font-size: 16px; padding: 10px 4px; background: var(--panel); color: var(--text); }
+.phone .unit-chips button.chosen { background: var(--gold); color: #111; }
+.guess-preview { font-size: 22px; font-weight: 700; color: var(--gold); min-height: 1.3em; overflow-wrap: anywhere; }
+.guess-preview.bad { color: #ff9c95; font-size: 16px; font-weight: 500; }
+
+.guess-reveal { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2.5vh; }
+.guess-answer { text-align: center; }
+.guess-answer .muted { font-size: clamp(16px, 1.8vw, 28px); }
+.guess-answer-number {
+  font-size: clamp(40px, 6vw, 104px);
+  font-weight: 800;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.guess-list { overflow-y: auto; }
+.guess-list li { align-items: baseline; flex-wrap: wrap; }
+.guess-list li.not-closest { background: var(--panel); color: var(--text); }
+.guess-list li.not-closest::before { color: var(--muted); }
+.guess-list li:not(.not-closest) { background: var(--gold); color: #111; }
+.guess-list li:not(.not-closest)::before { color: #111; }
+.guess-list li:not(.not-closest) .muted { color: #3d3210; }
+.guess-value { font-variant-numeric: tabular-nums; }
+.guess-off { font-size: 0.7em; font-weight: 500; }

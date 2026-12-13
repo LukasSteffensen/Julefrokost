@@ -9,6 +9,7 @@ const ROUND_BUTTONS = {
   challenge: 'Start dyst',
   toplist: 'Start toplister',
   friends: 'Start bedste venner',
+  guess: 'Start gætteleg',
   finale: 'Kår vinderen 🏆',
 };
 
@@ -109,6 +110,23 @@ function describe(state) {
   }
   if (p === 'quote-intro') {
     return { round: 'Citater', title: `${state.quote.total} citater`, detail: 'Reglerne vises på skærmen.', next: 'Start første citat' };
+  }
+  if (p === 'guess-intro') {
+    return { round: 'Gætteleg', title: `${state.guess.total} spørgsmål`, detail: 'Reglerne vises på skærmen.', next: 'Start første spørgsmål' };
+  }
+  if (p === 'guess' || p === 'guess-reveal') {
+    const g = state.guess;
+    const open = p === 'guess';
+    const best = g.reveal?.guesses.find((x) => x.closest);
+    return {
+      round: `Gætteleg · ${g.index + 1} af ${g.total}`,
+      title: g.question,
+      detail: open
+        ? `${g.answeredIds.length} af ${online} har gættet`
+        : `Svar: ${g.reveal.answerText}${g.unit ? ` ${g.unit}` : ''}${best ? ` · tættest: ${best.name}` : ''}`,
+      next: open ? 'Afslør nu' : g.index === g.total - 1 ? 'Vis stillingen' : 'Næste spørgsmål',
+      remainingMs: open ? g.remainingMs : null,
+    };
   }
   if (p === 'challenge-intro') {
     return { round: 'Dyst', title: `Kategori: ${state.challenge.category}`, detail: 'Reglerne vises på skærmen.', next: 'Åbn for svar' };
