@@ -123,17 +123,20 @@ const music = (() => {
     $('music-mute').title = mutedHere ? 'Tænd musikken på denne skærm' : 'Sluk musikken på denne skærm';
   }
 
-  // Any click or key on the page is enough for the browser to allow sound.
+  // Any click, tap or key on the page is enough for the browser to allow sound.
+  // Retried whenever the track that should play is paused, not only after a
+  // refused play(), e.g. when the browser never answered the first play().
   function retry() {
-    if (!blocked) return;
     const pl = mood && players.get(mood);
-    if (pl && enabled && !mutedHere) start(pl);
+    if (pl && enabled && !mutedHere && pl.target > 0 && pl.audio.paused) start(pl);
   }
-  document.addEventListener('pointerdown', retry, true);
-  document.addEventListener('keydown', retry, true);
+  for (const ev of ['pointerdown', 'touchstart', 'keydown']) document.addEventListener(ev, retry, true);
 
   $('music-start').addEventListener('click', retry);
   $('music-mute').addEventListener('click', () => {
+    // While the browser blocks sound, the speaker button starts the music (the
+    // click itself did that, above) instead of muting it.
+    if (blocked && !mutedHere) return;
     mutedHere = !mutedHere;
     try { localStorage.setItem('julefrokost.musicMuted', mutedHere ? '1' : '0'); } catch {}
     apply();
