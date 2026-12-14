@@ -87,9 +87,31 @@ const io = new Server(server, {
 });
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// Cache busting. Cloudflare (julebaad.dk) tells browsers to keep .js, .css and
+// .mp3 files for 4 hours, so a phone or TV that loaded the game earlier keeps
+// running the old code after an update. Every page therefore links its own files
+// with ?v=<time the file last changed>, and tracks.json gets the same for each
+// mp3: a changed file gets a new address, which no browser has cached.
+function fileVersion(file) {
+  try { return Math.round(fs.statSync(path.join(PUBLIC_DIR, file)).mtimeMs).toString(36); } catch { return '0'; }
+}
+function sendPage(res, file) {
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8').replace(
+    /(src|href)="\/([\w./-]+\.(?:js|css))"/g,
+    (all, attr, f) => (f.startsWith('socket.io/') ? all : `${attr}="/${f}?v=${fileVersion(f)}"`),
+  );
+  res.set('Cache-Control', 'no-store').type('html').send(html);
+}
+app.get(['/', '/index.html'], (req, res) => sendPage(res, 'index.html'));
+app.get(['/host', '/host.html'], (req, res) => sendPage(res, 'host.html'));
+app.get(['/admin', '/admin.html'], (req, res) => sendPage(res, 'admin.html'));
+app.get('/music/tracks.json', (req, res) => {
+  const config = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'music', 'tracks.json'), 'utf8'));
+  for (const track of Object.values(config.moods || {})) track.v = fileVersion(path.join('music', track.file));
+  res.set('Cache-Control', 'no-store').json(config);
+});
 app.use(express.static(PUBLIC_DIR));
-app.get('/host', (req, res) => res.sendFile('host.html', { root: PUBLIC_DIR }));
-app.get('/admin', (req, res) => res.sendFile('admin.html', { root: PUBLIC_DIR }));
 
 // ---------------------------------------------------------------------------
 // Game state

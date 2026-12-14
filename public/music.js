@@ -34,7 +34,7 @@ const music = (() => {
   let mutedHere = false;
   try { mutedHere = localStorage.getItem('julefrokost.musicMuted') === '1'; } catch {}
 
-  fetch('/music/tracks.json')
+  fetch('/music/tracks.json', { cache: 'no-store' })
     .then((r) => r.json())
     .then((c) => {
       config = c;
@@ -47,7 +47,7 @@ const music = (() => {
     if (players.has(name)) return players.get(name);
     const track = config?.moods?.[name];
     if (!track) return null;
-    const audio = new Audio(`/music/${encodeURIComponent(track.file)}`);
+    const audio = new Audio(`/music/${encodeURIComponent(track.file)}?v=${track.v || ''}`);
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = 0;
