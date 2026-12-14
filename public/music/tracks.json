@@ -1,0 +1,48 @@
+{
+  "_about": "Music for the shared screen. Each mood is one looping track in this folder. To use another track, put the .mp3 here and change 'file' (and the credit). 'source' is where hent-musik.cmd downloads it from. 'volume' (0-1) evens out loud and quiet tracks.",
+  "credit": "Musik: Kevin MacLeod (incompetech.com), CC BY 4.0",
+  "moods": {
+    "intro": {
+      "file": "intro.mp3",
+      "title": "The Show Must Be Go",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/The%20Show%20Must%20Be%20Go.mp3",
+      "volume": 0.8
+    },
+    "think": {
+      "file": "think.mp3",
+      "title": "Thinking Music",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Thinking%20Music.mp3",
+      "volume": 0.9
+    },
+    "vote": {
+      "file": "vote.mp3",
+      "title": "Fluffing a Duck",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Fluffing%20a%20Duck.mp3",
+      "volume": 0.8
+    },
+    "frenzy": {
+      "file": "frenzy.mp3",
+      "title": "Pixel Peeker Polka - faster",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Pixel%20Peeker%20Polka%20-%20faster.mp3",
+      "volume": 0.75
+    },
+    "tension": {
+      "file": "tension.mp3",
+      "title": "Sneaky Snitch",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Snitch.mp3",
+      "volume": 0.85
+    },
+    "finale": {
+      "file": "finale.mp3",
+      "title": "Impact Prelude",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Prelude.mp3",
+      "volume": 0.8
+    },
+    "winner": {
+      "file": "winner.mp3",
+      "title": "Winner Winner",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Winner%20Winner.mp3",
+      "volume": 0.85
+    }
+  }
+}

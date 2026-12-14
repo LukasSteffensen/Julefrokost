@@ -114,7 +114,13 @@ socket.on('state', (state) => {
   if (!inFriends) stopArena();
   if (!inFinale) { finaleKey = ''; $('fi-rest').dataset.key = ''; stopConfetti(); }
   if (!inIntro) introKey = '';
+  music.update(state); // music.js: picks the music that fits this screen
 });
+
+// The button that ends a round: the standings only show if the game master chose so.
+function endLabel(state) {
+  return state.settings?.showStandings ? 'Vis stillingen' : 'Afslut runden';
+}
 
 // ---------- Lobby ----------
 
@@ -129,7 +135,8 @@ function renderLobby(state) {
       li.dataset.id = p.id;
 
       const name = document.createElement('span');
-      name.textContent = p.score ? `${p.name} · ${p.score}` : p.name; // textContent: never treated as HTML
+      // textContent: never treated as HTML. Scores only if the standings aren't secret.
+      name.textContent = p.score && state.settings?.showStandings ? `${p.name} · ${p.score}` : p.name;
 
       const kick = document.createElement('button');
       kick.type = 'button';
@@ -212,7 +219,7 @@ function renderQuiz(state) {
   $('q-status').textContent = revealed
     ? `${q.counts[q.answer]} svarede rigtigt`
     : `${q.answeredIds.length} af ${connected} har svaret`;
-  $('next').textContent = !revealed ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste spørgsmål';
+  $('next').textContent = !revealed ? 'Afslør nu' : isLast ? endLabel(state) : 'Næste spørgsmål';
 
   durationMs = q.durationMs;
   deadline = revealed ? 0 : performance.now() + q.remainingMs;
@@ -273,7 +280,7 @@ function renderQuote(state) {
 
   const connected = state.players.filter((p) => p.connected).length;
   $('qt-status').textContent = reveal ? '' : `${q.answeredIds.length} af ${connected} har svaret`;
-  $('qt-next').textContent = !reveal ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste citat';
+  $('qt-next').textContent = !reveal ? 'Afslør nu' : isLast ? endLabel(state) : 'Næste citat';
 
   durationMs = q.durationMs;
   deadline = reveal ? 0 : performance.now() + q.remainingMs;
@@ -332,7 +339,7 @@ function renderGuess(state) {
 
   const connected = state.players.filter((p) => p.connected).length;
   $('gu-status').textContent = r ? '' : `${g.answeredIds.length} af ${connected} har gættet`;
-  $('gu-next').textContent = !r ? 'Afslør nu' : isLast ? 'Vis stillingen' : 'Næste spørgsmål';
+  $('gu-next').textContent = !r ? 'Afslør nu' : isLast ? endLabel(state) : 'Næste spørgsmål';
 
   durationMs = g.durationMs;
   deadline = r ? 0 : performance.now() + g.remainingMs;
@@ -477,7 +484,7 @@ function renderChallenge(state) {
     $('ch-status').textContent = voting
       ? `${c.votedIds.length} af ${c.voterCount} har stemt · hver stemme giver ${c.pointsPerVote} point`
       : '';
-    $('ch-next').textContent = voting ? 'Luk afstemningen' : isLast ? 'Vis stillingen' : 'Næste duel';
+    $('ch-next').textContent = voting ? 'Luk afstemningen' : isLast ? endLabel(state) : 'Næste duel';
   }
 
   durationMs = c.durationMs || 1;
@@ -523,7 +530,7 @@ function renderToplist(state) {
   $('tl-next').textContent = intro
     ? t.mode === 'speed' ? 'Start uret' : 'Fortsæt'
     : teamScreen ? 'Start spillet'
-    : t.revealed ? (isLast ? 'Vis stillingen' : 'Næste kategori')
+    : t.revealed ? (isLast ? endLabel(state) : 'Næste kategori')
     : t.mode === 'speed' ? 'Afslør resten' : r ? 'Næste tur' : 'Spring turen over';
 }
 
@@ -769,7 +776,7 @@ function renderFriends(state) {
   const total = Object.values(f.answerCounts).reduce((a, b) => a + b, 0);
   const matches = f.links.reduce((a, l) => a + l.strength, 0);
   $('bf-status').textContent = playing ? `${total} svar · ${matches} ${matches === 1 ? 'match' : 'matches'}` : '';
-  $('bf-next').textContent = intro ? 'Start uret' : playing ? 'Stop nu' : 'Vis stillingen';
+  $('bf-next').textContent = intro ? 'Start uret' : playing ? 'Stop nu' : endLabel(state);
 
   durationMs = f.durationMs;
   deadline = playing ? performance.now() + f.remainingMs : 0;
@@ -1250,6 +1257,14 @@ $('fi-next').addEventListener('click', () => socket.emit('host:next'));
 // ---------- Scoreboard ----------
 
 function renderScoreboard(state) {
+  const show = Boolean(state.settings?.showStandings);
+  $('sb-title').textContent = show ? 'Stillingen' : 'Runden er slut!';
+  $('sb-secret').hidden = show;
+  $('scores').hidden = !show;
+  if (!show) {
+    $('scores').replaceChildren(); // nothing left in the page to peek at
+    return;
+  }
   const ranked = [...state.players].sort((a, b) => b.score - a.score);
   $('scores').replaceChildren(
     ...ranked.map((p) => {

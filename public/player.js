@@ -492,9 +492,12 @@ function renderReveal(me, result, answerText) {
 }
 
 function renderScoreboard(state, me) {
+  // Your place stays a secret until the finale, unless the game master shows the standings.
+  const show = Boolean(state.settings?.showStandings);
   const rank = state.players.filter((p) => p.score > me.score).length + 1;
-  $('ps-rank').textContent = `Nr. ${rank} af ${state.players.length}`;
-  $('ps-score').textContent = `${me.score} point`;
+  $('ps-intro').textContent = show ? 'Du endte som' : 'Runden er slut';
+  $('ps-rank').textContent = show ? `Nr. ${rank} af ${state.players.length}` : '🤫';
+  $('ps-score').textContent = show ? `${me.score} point` : 'Stillingen er hemmelig indtil finalen. Kig op på skærmen!';
   show('scoreboard');
 }
 

@@ -62,7 +62,41 @@ socket.on('disconnect', () => {
 });
 
 socket.on('state', (state) => {
-  if (unlocked) render(state);
+  if (!unlocked) return;
+  render(state);
+  renderSettings(state.settings);
+});
+
+// ---------- Standings and music (settings for the shared screen) ----------
+
+let settings = null;
+let volumeTimer = 0;
+
+function renderSettings(s) {
+  if (!s) return;
+  settings = s;
+  $('ad-standings').textContent = s.showStandings ? 'Skjul stillingen' : 'Vis stillingen mellem runderne';
+  $('ad-standings-state').textContent = s.showStandings
+    ? 'Stillingen vises på skærmen og telefonerne efter hver runde.'
+    : 'Stillingen er hemmelig indtil finalen. Efter hver runde står der bare, at runden er slut.';
+  $('ad-music').textContent = s.music ? 'Sluk musikken' : 'Tænd musikken';
+  // Don't move the slider under the finger while it is being dragged.
+  if (document.activeElement !== $('ad-volume')) $('ad-volume').value = s.musicVolume;
+  $('ad-volume').disabled = !s.music;
+}
+
+$('ad-standings').addEventListener('click', () => {
+  if (settings) socket.emit('host:settings', { showStandings: !settings.showStandings });
+});
+
+$('ad-music').addEventListener('click', () => {
+  if (settings) socket.emit('host:settings', { music: !settings.music });
+});
+
+$('ad-volume').addEventListener('input', () => {
+  clearTimeout(volumeTimer);
+  const musicVolume = Number($('ad-volume').value);
+  volumeTimer = setTimeout(() => socket.emit('host:settings', { musicVolume }), 80);
 });
 
 // Sent once logged in, and again whenever the code or open/closed changes.
@@ -89,6 +123,11 @@ $('ad-new-code').addEventListener('click', () => {
 
 // ---------- What is happening right now, and what the big button does ----------
 
+// The button that ends a round: the standings only show if the game master chose so.
+function endLabel(state) {
+  return state.settings?.showStandings ? 'Vis stillingen' : 'Afslut runden';
+}
+
 function describe(state) {
   const p = state.phase;
   const online = state.players.filter((pl) => pl.connected).length;
@@ -98,10 +137,13 @@ function describe(state) {
   }
   if (p === 'scoreboard') {
     const leader = [...state.players].sort((a, b) => b.score - a.score)[0];
+    const show = state.settings?.showStandings;
     return {
-      round: 'Stillingen',
-      title: leader ? `${leader.name} fører med ${leader.score}` : 'Stillingen',
-      detail: 'Stillingen vises på skærmen.',
+      round: show ? 'Stillingen' : 'Runden er slut',
+      title: !show ? 'Stillingen er hemmelig 🤫' : leader ? `${leader.name} fører med ${leader.score}` : 'Stillingen',
+      detail: state.settings?.showStandings
+        ? 'Stillingen vises på skærmen.'
+        : 'Tryk "Vis stillingen mellem runderne" længere nede, hvis du vil se den.',
     };
   }
 
@@ -124,7 +166,7 @@ function describe(state) {
       detail: open
         ? `${g.answeredIds.length} af ${online} har gættet`
         : `Svar: ${g.reveal.answerText}${g.unit ? ` ${g.unit}` : ''}${best ? ` · tættest: ${best.name}` : ''}`,
-      next: open ? 'Afslør nu' : g.index === g.total - 1 ? 'Vis stillingen' : 'Næste spørgsmål',
+      next: open ? 'Afslør nu' : g.index === g.total - 1 ? endLabel(state) : 'Næste spørgsmål',
       remainingMs: open ? g.remainingMs : null,
     };
   }
@@ -152,7 +194,7 @@ function describe(state) {
       round: `Quiz · spørgsmål ${q.index + 1} af ${q.total}`,
       title: q.text,
       detail: open ? `${q.answeredIds.length} af ${online} har svaret` : `Svar: ${q.options[q.answer]}`,
-      next: open ? 'Afslør nu' : q.index === q.total - 1 ? 'Vis stillingen' : 'Næste spørgsmål',
+      next: open ? 'Afslør nu' : q.index === q.total - 1 ? endLabel(state) : 'Næste spørgsmål',
       remainingMs: open ? q.remainingMs : null,
     };
   }
@@ -164,7 +206,7 @@ function describe(state) {
       round: `Citater · ${q.index + 1} af ${q.total}`,
       title: `${q.before}_____${q.after}`,
       detail: open ? `${q.answeredIds.length} af ${online} har svaret` : `Svar: ${q.reveal.answer}`,
-      next: open ? 'Afslør nu' : q.index === q.total - 1 ? 'Vis stillingen' : 'Næste citat',
+      next: open ? 'Afslør nu' : q.index === q.total - 1 ? endLabel(state) : 'Næste citat',
       remainingMs: open ? q.remainingMs : null,
     };
   }
@@ -195,7 +237,7 @@ function describe(state) {
       round: `Dyst · duel ${c.duelIndex + 1} af ${c.totalDuels}`,
       title: r.a.points === r.b.points ? 'Uafgjort!' : `${r.a.points > r.b.points ? c.a : c.b} vinder`,
       detail: `${c.a}: ${r.a.points} · ${c.b}: ${r.b.points}`,
-      next: isLast ? 'Vis stillingen' : 'Næste duel',
+      next: isLast ? endLabel(state) : 'Næste duel',
     };
   }
 
@@ -228,7 +270,7 @@ function describe(state) {
           : `${r.by}: ${r.text} er nr. ${r.rank} (+${r.points})`;
       return { ...base, detail, next: t.turnNumber >= t.turnCount ? 'Vis hele listen' : 'Næste tur' };
     }
-    return { ...base, detail: `${t.found} af ${t.entryCount} fundet`, next: isLast ? 'Vis stillingen' : 'Næste kategori' };
+    return { ...base, detail: `${t.found} af ${t.entryCount} fundet`, next: isLast ? endLabel(state) : 'Næste kategori' };
   }
 
   if (p.startsWith('friends-')) {
@@ -244,7 +286,7 @@ function describe(state) {
     return {
       ...base,
       detail: best ? `Bedste venner: ${best.aName} & ${best.bName} (${best.strength})` : 'Ingen fælles svar',
-      next: 'Vis stillingen',
+      next: endLabel(state),
     };
   }
 
@@ -286,14 +328,17 @@ function render(state) {
   $('ad-lobby').hidden = inLobby;
   $('ad-lobby').className = phase === 'scoreboard' ? '' : 'secondary';
 
-  // Players, best score first. Kicking asks first: it can't be undone.
-  const ranked = [...state.players].sort((a, b) => b.score - a.score);
+  // Players, best score first, or by name while the standings are secret
+  // (the game master is often playing too). Kicking asks first: it can't be undone.
+  const showScores = Boolean(state.settings?.showStandings);
+  const ranked = [...state.players].sort((a, b) =>
+    showScores ? b.score - a.score : a.name.localeCompare(b.name, 'da'));
   const online = ranked.filter((p) => p.connected).length;
   $('ad-count').textContent = `Spillere · ${online} online${ranked.length > online ? `, ${ranked.length - online} væk` : ''}`;
   $('ad-players').replaceChildren(
     ...ranked.map((p) => {
       const li = el('li', p.connected ? '' : 'offline');
-      li.append(el('span', 'admin-player-name', p.name), el('span', 'admin-player-score', p.score));
+      li.append(el('span', 'admin-player-name', p.name), el('span', 'admin-player-score', showScores ? p.score : ''));
       const kick = el('button', 'quiet', '✕');
       kick.type = 'button';
       kick.title = `Fjern ${p.name}`;

@@ -105,6 +105,12 @@ const game = {
   // | finale: 'finale' (the podium at the end of the night)
   phase: 'lobby',
   players: new Map(), // playerId -> { id, name, score, connected, socketId }
+  // Set by the game master on /admin.
+  settings: {
+    showStandings: false, // show the scores between rounds? Off: nobody sees who leads until the finale
+    music: true, // music on the shared screen
+    musicVolume: 60, // 0-100
+  },
 };
 
 // Each round type lives in its own file under rounds/. To add one, register it here.
@@ -122,6 +128,7 @@ const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder
 function publicState() {
   return {
     phase: game.phase,
+    settings: game.settings,
     availableRounds: Object.keys(rounds).filter((name) => !DISABLED_ROUNDS.has(name)),
     players: [...game.players.values()].map(({ id, name, score, connected }) => ({
       id,
@@ -302,6 +309,16 @@ io.on('connection', (socket) => {
 
   onAdmin('host:reset-scores', () => {
     for (const p of game.players.values()) p.score = 0;
+    sendState();
+  });
+
+  // Show the standings between rounds, and the music on the shared screen.
+  onAdmin('host:settings', (patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    const s = game.settings;
+    if (typeof patch.showStandings === 'boolean') s.showStandings = patch.showStandings;
+    if (typeof patch.music === 'boolean') s.music = patch.music;
+    if (Number.isFinite(patch.musicVolume)) s.musicVolume = Math.max(0, Math.min(100, Math.round(patch.musicVolume)));
     sendState();
   });
 

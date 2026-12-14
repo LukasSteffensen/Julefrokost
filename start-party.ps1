@@ -107,6 +107,10 @@ if (-not (Test-Path (Join-Path $PSScriptRoot 'node_modules'))) {
   & npm install --no-fund --no-audit
 }
 
+# Music for the TV (public/music). Only missing tracks are downloaded; without
+# internet the game still runs, just without those tracks.
+& node hent-musik.js
+
 # Keep the PC from going to sleep while this window is open.
 Add-Type -Namespace Party -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
 [void][Party.Power]::SetThreadExecutionState([uint32]'0x80000001') # ES_CONTINUOUS | ES_SYSTEM_REQUIRED

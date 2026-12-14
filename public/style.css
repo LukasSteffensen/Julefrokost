@@ -1021,3 +1021,20 @@ body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
 #guess-view .guess-answer,
 #guess-view .chart-answer,
 #guess-view .guess-points { animation: fade-in 1.2s ease-out var(--answer-delay, 0s) both; }
+
+/* ---------- Shared screen: music (music.js) ---------- */
+
+.music-box { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; gap: 10px; align-items: center; }
+.music-mute { font-size: 18px; opacity: 0.5; padding: 6px 10px; }
+.music-mute:hover { opacity: 1; }
+.music-start { font-size: 18px; animation: music-pulse 1.6s ease-in-out infinite; }
+@keyframes music-pulse { 50% { transform: scale(1.06); } }
+.music-credit { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); margin: 0; font-size: 12px; opacity: 0.6; pointer-events: none; }
+body.locked .music-box, body.locked .music-credit { display: none; }
+
+/* Scoreboard when the standings are secret */
+.scores-secret { font-size: clamp(24px, 3vw, 48px); text-align: center; line-height: 1.5; margin: 6vh auto; }
+
+/* Admin: music volume */
+.admin-volume { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; }
+.admin-volume input { flex: 1; accent-color: var(--gold); }

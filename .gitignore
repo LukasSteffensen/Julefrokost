@@ -2,3 +2,7 @@ node_modules/
 admin-pin.txt
 party-links.txt
 join-info.json
+# Downloaded by hent-musik.js (Kevin MacLeod, CC BY 4.0)
+public/music/*.mp3
+public/music/*.part
+!public/music/Julebaad.mp3

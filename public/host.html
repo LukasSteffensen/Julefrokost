@@ -252,7 +252,8 @@
 
   <!-- Scoreboard -->
   <main id="scoreboard-view" class="stage" hidden>
-    <h1>Stillingen</h1>
+    <h1 id="sb-title">Stillingen</h1>
+    <p id="sb-secret" class="scores-secret" hidden>🤫 Stillingen er hemmelig indtil finalen.<br><span class="muted">Hvem fører mon?</span></p>
     <ol id="scores" class="scores"></ol>
     <div class="stage-footer">
       <span></span>
@@ -260,12 +261,20 @@
     </div>
   </main>
 
+  <!-- Music: browsers only allow sound after a click on the page (music.js) -->
+  <div id="music-box" class="music-box" hidden>
+    <button id="music-start" class="music-start" type="button" hidden>🔊 Klik her for at tænde musikken</button>
+    <button id="music-mute" class="quiet music-mute" type="button" title="Musik på denne skærm">🔊</button>
+  </div>
+  <p id="music-credit" class="music-credit muted" hidden></p>
+
   <!-- Controls on this screen are hidden until unlocked with the admin PIN -->
   <button id="unlock" class="quiet unlock" type="button">🔒 Styr herfra</button>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/reconnect.js"></script>
   <script src="/numbers.js"></script>
+  <script src="/music.js"></script>
   <script src="/host.js"></script>
 </body>
 </html>
