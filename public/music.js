@@ -14,7 +14,8 @@ const music = (() => {
   // Which mood each phase gets. null = quiet, e.g. while answers are revealed.
   function moodFor(state) {
     const p = state.phase;
-    if (p === 'lobby' || p === 'scoreboard' || p.endsWith('-intro') || p === 'toplist-teams') return 'intro';
+    if (p === 'lobby') return 'lobby';
+    if (p === 'scoreboard' || p.endsWith('-intro') || p === 'toplist-teams') return 'intro';
     if (p === 'question' || p === 'quote' || p === 'guess' || p === 'challenge-write') return 'think';
     if (p === 'challenge-vote') return 'vote';
     if (p === 'toplist-speed' || p === 'friends-play') return 'frenzy';

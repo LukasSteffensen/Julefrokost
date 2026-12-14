@@ -2,6 +2,12 @@
   "_about": "Music for the shared screen. Each mood is one looping track in this folder. To use another track, put the .mp3 here and change 'file' (and the credit). 'source' is where hent-musik.cmd downloads it from. 'volume' (0-1) evens out loud and quiet tracks.",
   "credit": "Musik: Kevin MacLeod (incompetech.com), CC BY 4.0",
   "moods": {
+    "lobby": {
+      "file": "lobby.mp3",
+      "title": "Christmas Rap",
+      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Christmas%20Rap.mp3",
+      "volume": 0.8
+    },
     "intro": {
       "file": "intro.mp3",
       "title": "The Show Must Be Go",
@@ -39,9 +45,8 @@
       "volume": 0.8
     },
     "winner": {
-      "file": "winner.mp3",
-      "title": "Winner Winner",
-      "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Winner%20Winner.mp3",
+      "file": "Julebaad.mp3",
+      "title": "Julebaad",
       "volume": 0.85
     }
   }
