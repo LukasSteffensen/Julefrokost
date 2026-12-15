@@ -1331,7 +1331,10 @@ const TEASERS = {
   'top-names': (t) => ['Toppen', `${t.players.length <= 3 ? 'De tre' : `De ${t.players.length}`} i toppen… men i hvilken rækkefølge?`],
   'scores-only': () => ['Alle point', 'Her er pointene. Men hvis er hvilke?'],
   'two-outsiders': () => ['Glem ikke dem her', 'To spillere uden for top 3'],
-  'first-digit': () => ['Første ciffer', 'Alle er med, men kun med det første ciffer'],
+  'gap-to-top': () => ['Afstanden til toppen', 'Hvor langt er der op til førstepladsen?'],
+  'rocket': () => ['Dagens raket 🚀', 'Flest point i det spil, vi lige har spillet'],
+  'versus': () => ['Hvem er foran hvem?', 'To spillere. Kun én af dem fører…'],
+  'bottom': (t) => ['Bundproppen', t.players.length > 1 ? 'De deler sidstepladsen lige nu 🙈' : 'Lige nu på sidstepladsen 🙈'],
 };
 let teaserKey = '';
 
@@ -1362,8 +1365,17 @@ function renderTeaser(t) {
     items = t.players.map((p) => teaserItem(p, '', '??? point', 'big'));
   } else if (t.kind === 'scores-only') {
     items = t.scores.map((score) => teaserItem(null, '', `${score}`));
+  } else if (t.kind === 'gap-to-top') {
+    const top = el('li', 'teaser-item big teaser-leader');
+    top.append(el('span', 'avatar avatar-md avatar-mystery', '?'), el('b', 'teaser-name', t.leaders > 1 ? 'Førstepladserne' : 'Førstepladsen'), el('span', 'teaser-score', '???'));
+    items = [top, ...t.players.map((p) => teaserItem(p, '', `−${p.behind}`))];
+  } else if (t.kind === 'rocket') {
+    items = t.players.map((p) => teaserItem(p, '', `+${t.gained} point`, 'big'));
+  } else if (t.kind === 'versus') {
+    const side = (p, s) => teaserItem(p, '', t.leader === null ? 'står lige' : t.leader === s ? 'fører 👑' : '', `big versus-${t.leader === null ? 'tie' : t.leader === s ? 'ahead' : 'behind'}`);
+    items = [side(t.a, 'a'), el('li', 'teaser-vs vs', 'MOD'), side(t.b, 'b')];
   } else {
-    items = t.players.map((p) => teaserItem(p, '', `${p.digit}${'•'.repeat(Math.max(0, p.digits - 1))}`));
+    items = t.players.map((p) => teaserItem(p, '', '', 'big bottom'));
   }
   items.forEach((li, i) => li.style.setProperty('--i', i));
   $('sb-teaser-list').replaceChildren(...items);

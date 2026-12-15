@@ -153,6 +153,7 @@ const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder
 const teaser = createTeaser();
 let currentRound = null; // the game being played, so we know which one just ended
 let lastPhase = 'lobby';
+let startScores = new Map(); // playerId -> score when the current game began
 const playableGames = () => Object.keys(rounds).filter((n) => n !== 'finale' && !DISABLED_ROUNDS.has(n));
 
 function publicState() {
@@ -183,7 +184,7 @@ function publicState() {
 // The shared screen gets the public state; each phone also gets its own private part.
 function sendState() {
   if (game.phase === 'scoreboard' && lastPhase !== 'scoreboard') {
-    teaser.gameEnded(currentRound, [...game.players.values()], (played) => playableGames().filter((n) => !played.has(n)));
+    teaser.gameEnded(currentRound, [...game.players.values()], (played) => playableGames().filter((n) => !played.has(n)), startScores);
   }
   lastPhase = game.phase;
   const state = publicState();
@@ -328,6 +329,7 @@ io.on('connection', (socket) => {
     if (game.phase !== 'lobby' || !Object.hasOwn(rounds, name) || DISABLED_ROUNDS.has(name)) return;
     try {
       currentRound = name;
+      startScores = new Map([...game.players.values()].map((p) => [p.id, p.score]));
       rounds[name].start();
     } catch (err) {
       console.error(err.message);

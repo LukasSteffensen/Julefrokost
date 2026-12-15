@@ -11,7 +11,10 @@ const KINDS = [
   'top-names', // 2. the names in the top 3, but no scores and no order
   'scores-only', // 3. every score, but no names
   'two-outsiders', // 4. two players outside the top 3, with place and score
-  'first-digit', // 5. everyone, but only the first digit of their score
+  'gap-to-top', // 5. everyone, with how far behind first place they are; first place is ???
+  'rocket', // 6. who got the most points in the game that just ended
+  'versus', // 7. two random players: only who of them leads
+  'bottom', // 8. only the last place, by name
 ];
 
 function shuffle(list) {
@@ -39,6 +42,7 @@ function createTeaser() {
       icon: p.icon,
       color: p.color,
       score: p.score,
+      gained: p.gained ?? 0,
       place: sorted.findIndex((q) => q.score === p.score) + 1,
     }));
   }
@@ -47,6 +51,8 @@ function createTeaser() {
   function possible(kind, list) {
     if (kind === 'two-outsiders') return list.filter((p) => p.place > 3).length >= 2;
     if (kind === 'top-names') return list.length >= 4; // with 3 or fewer it shows everyone
+    if (kind === 'rocket') return list.some((p) => p.gained > 0);
+    if (kind === 'bottom') return list.length >= 3 && list.some((p) => p.place > 1);
     return list.length >= 2;
   }
 
@@ -57,7 +63,7 @@ function createTeaser() {
       return { kind, place, players: list.filter((p) => p.place === place) };
     }
     if (kind === 'top-names') {
-      return { kind, players: shuffle(list.filter((p) => p.place <= 3)).map(({ score, place, ...p }) => p) };
+      return { kind, players: shuffle(list.filter((p) => p.place <= 3)).map(({ score, place, gained, ...p }) => p) };
     }
     if (kind === 'scores-only') {
       return { kind, scores: list.map((p) => p.score) };
@@ -65,22 +71,36 @@ function createTeaser() {
     if (kind === 'two-outsiders') {
       return { kind, players: shuffle(list.filter((p) => p.place > 3)).slice(0, 2).sort((a, b) => a.place - b.place) };
     }
-    // first-digit: in name order, so the order gives nothing away
-    return {
-      kind,
-      players: list
-        .map(({ score, place, ...p }) => ({ ...p, digit: String(Math.abs(score))[0], digits: String(Math.abs(score)).length }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'da')),
-    };
+    if (kind === 'gap-to-top') {
+      const top = list[0].score;
+      return {
+        kind,
+        leaders: list.filter((p) => p.place === 1).length,
+        players: list.filter((p) => p.place > 1).map(({ score, place, gained, ...p }) => ({ ...p, behind: top - score })),
+      };
+    }
+    if (kind === 'rocket') {
+      const best = Math.max(...list.map((p) => p.gained));
+      return { kind, gained: best, players: list.filter((p) => p.gained === best).map(({ score, place, gained, ...p }) => p) };
+    }
+    if (kind === 'versus') {
+      const [a, b] = shuffle(list).slice(0, 2);
+      const strip = ({ score, place, gained, ...p }) => p;
+      return { kind, a: strip(a), b: strip(b), leader: a.score === b.score ? null : a.score > b.score ? 'a' : 'b' };
+    }
+    // bottom: whoever is last (all of them, if they share it)
+    const last = list.at(-1).place;
+    return { kind, players: list.filter((p) => p.place === last).map(({ score, place, gained, ...p }) => p) };
   }
 
   // Called once when a game has just ended and the scoreboard comes up.
   // `remaining` = the game types that have not been played yet (finale excluded).
-  function gameEnded(roundName, players, remainingAfter) {
+  // `startScores` = everyone's score when the game began (for the rocket).
+  function gameEnded(roundName, players, remainingAfter, startScores = new Map()) {
     if (roundName) played.add(roundName);
     current = null;
     if (remainingAfter(played).length === 0) return; // the last game: keep it all for the finale
-    const list = ranked(players);
+    const list = ranked(players.map((p) => ({ ...p, gained: p.score - (startScores.get(p.id) ?? 0) })));
     let options = KINDS.filter((k) => !used.has(k) && possible(k, list));
     if (options.length === 0) {
       used = new Set();
