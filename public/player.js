@@ -3,7 +3,7 @@ const socket = io();
 keepConnected(socket); // reconnect right away after a network change (reconnect.js)
 const STORAGE_KEY = 'julefrokost.playerId';
 const LETTERS = ['A', 'B', 'C', 'D'];
-const VIEWS = ['join', 'lobby', 'question', 'quote', 'guess', 'challenge', 'toplist', 'friends', 'info', 'reveal', 'scoreboard'];
+const VIEWS = ['join', 'lobby', 'avatar', 'question', 'quote', 'guess', 'challenge', 'toplist', 'friends', 'info', 'reveal', 'scoreboard'];
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $('status');
@@ -17,8 +17,120 @@ const store = {
   clear() { try { localStorage.removeItem(STORAGE_KEY); } catch {} },
 };
 
+let shownView = '';
 function show(view) {
   for (const v of VIEWS) $(`${v}-view`).hidden = v !== view;
+  if (view !== shownView) {
+    shownView = view;
+    FX.replay($(`${view}-view`), 'view-pop'); // every new screen slides in
+  }
+  $('me-bar').hidden = !myId || view === 'join';
+}
+
+// ---------- Avatar: an icon and a colour, picked when joining ----------
+
+const AVATAR_KEY = 'julefrokost.avatar';
+let avatar = (() => {
+  try { return JSON.parse(localStorage.getItem(AVATAR_KEY)) || {}; } catch { return {}; }
+})();
+if (!Avatars.ICONS.some((i) => i.id === avatar.icon)) avatar.icon = Avatars.ICONS[Math.floor(Math.random() * Avatars.ICONS.length)].id;
+if (!Avatars.COLORS.some((c) => c.id === avatar.color)) avatar.color = Avatars.COLORS[Math.floor(Math.random() * Avatars.COLORS.length)].id;
+
+function saveAvatar() {
+  try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar)); } catch {}
+}
+
+// The picker: a preview, the colours and the icons. Taken = what the others chose.
+function buildPicker(box, onPick) {
+  const preview = document.createElement('div');
+  preview.className = 'picker-preview';
+  const colors = document.createElement('div');
+  colors.className = 'picker-colors';
+  const icons = document.createElement('div');
+  icons.className = 'picker-icons';
+
+  for (const c of Avatars.COLORS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.dataset.color = c.id;
+    b.title = c.label;
+    b.setAttribute('aria-label', c.label);
+    b.style.setProperty('--avatar', c.hex);
+    b.addEventListener('click', () => { avatar.color = c.id; onPick(); });
+    colors.append(b);
+  }
+  for (const i of Avatars.ICONS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'icon-choice';
+    b.dataset.icon = i.id;
+    b.title = i.label;
+    b.setAttribute('aria-label', i.label);
+    b.textContent = i.emoji;
+    b.addEventListener('click', () => { avatar.icon = i.id; onPick(); });
+    icons.append(b);
+  }
+  box.replaceChildren(preview, colors, icons);
+}
+
+function updatePickers(taken = []) {
+  const usedIcons = new Set(taken.map((p) => p.icon));
+  for (const box of document.querySelectorAll('.avatar-picker')) {
+    const preview = box.querySelector('.picker-preview');
+    const label = Avatars.ICONS.find((i) => i.id === avatar.icon)?.label ?? '';
+    const colorLabel = Avatars.COLORS.find((c) => c.id === avatar.color)?.label ?? '';
+    const badge = Avatars.badge(avatar, 'avatar-xl');
+    if (preview.dataset.key !== `${avatar.icon}/${avatar.color}`) {
+      preview.dataset.key = `${avatar.icon}/${avatar.color}`;
+      const text = document.createElement('span');
+      text.textContent = `${label} · ${colorLabel}`;
+      preview.replaceChildren(badge, text);
+      FX.replay(badge, 'avatar-bounce');
+    }
+    for (const b of box.querySelectorAll('.swatch')) b.classList.toggle('chosen', b.dataset.color === avatar.color);
+    for (const b of box.querySelectorAll('.icon-choice')) {
+      b.classList.toggle('chosen', b.dataset.icon === avatar.icon);
+      b.classList.toggle('taken', b.dataset.icon !== avatar.icon && usedIcons.has(b.dataset.icon));
+      b.style.setProperty('--avatar', Avatars.hex(avatar.color));
+    }
+  }
+}
+
+buildPicker($('join-picker'), () => { saveAvatar(); updatePickers(lastState?.players ?? []); });
+buildPicker($('lobby-picker'), () => {
+  saveAvatar();
+  updatePickers(otherPlayers());
+  socket.emit('player:avatar', avatar);
+  if (navigator.vibrate) navigator.vibrate(15);
+});
+updatePickers();
+
+function otherPlayers() {
+  return (lastState?.players ?? []).filter((p) => p.id !== myId);
+}
+
+let pickingAvatar = false;
+$('change-avatar').addEventListener('click', () => {
+  pickingAvatar = true;
+  updatePickers(otherPlayers());
+  show('avatar');
+});
+$('avatar-done').addEventListener('click', () => {
+  pickingAvatar = false;
+  show('lobby');
+});
+
+function renderMe(me) {
+  const key = `${me.icon}/${me.color}/${me.name}`;
+  if ($('me-bar').dataset.key === key) return;
+  $('me-bar').dataset.key = key;
+  const name = document.createElement('b');
+  name.textContent = me.name;
+  $('me-bar').replaceChildren(Avatars.badge(me, 'avatar-sm'), name);
+  const big = Avatars.badge(me, 'avatar-xl avatar-float');
+  $('lobby-avatar').replaceChildren(big);
+  document.documentElement.style.setProperty('--me', Avatars.hex(me.color));
 }
 
 // The QR code on the shared screen has the guest code in it (?code=1234), so a
@@ -38,7 +150,7 @@ const JOIN_ERRORS = {
 };
 
 function join(payload) {
-  socket.emit('player:join', payload, (res) => {
+  socket.emit('player:join', { ...payload, icon: avatar.icon, color: avatar.color }, (res) => {
     if (res.ok) {
       myId = res.playerId;
       store.set(res.playerId);
@@ -94,6 +206,14 @@ socket.on('state', (state) => {
   if (!myId) return;
   const me = state.players.find((p) => p.id === myId);
   if (!me) return;
+  renderMe(me);
+  if (pickingAvatar && state.phase === 'lobby') {
+    // Keep what the others chose up to date while picking.
+    avatar = { icon: me.icon, color: me.color };
+    updatePickers(otherPlayers());
+    return;
+  }
+  pickingAvatar = false;
 
   if (['quiz-intro', 'quote-intro', 'challenge-intro', 'guess-intro'].includes(state.phase)) renderIntro(state);
   else if (state.phase === 'finale') renderFinale(state);
@@ -447,6 +567,10 @@ function renderInfo(meta, title, big, sub) {
     $('pi-title').classList.add('swap');
   }
   $('pi-title').textContent = title;
+  if (big && $('pi-big').textContent !== big) {
+    FX.replay($('pi-big'), 'points-pop');
+    if (big.startsWith('+') && big !== '+0') setTimeout(() => FX.burst($('pi-big'), { count: 30 }), 120);
+  }
   $('pi-big').textContent = big;
   $('pi-sub').textContent = sub;
   show('info');
@@ -475,6 +599,10 @@ function renderFinale(state) {
   }
   if (!finaleSeen) {
     finaleSeen = true;
+    if (mine.place <= 3) {
+      setTimeout(() => FX.burst(null, { count: 90, spread: 1.6 }), 300);
+      if (mine.place === 1) setTimeout(() => FX.burst(null, { count: 90, spread: 2 }), 900);
+    }
     if (navigator.vibrate) navigator.vibrate(mine.place === 1 ? [100, 60, 100, 60, 300] : [80]);
   }
   const medal = { 1: '🏆', 2: '🥈', 3: '🥉' }[mine.place] ?? '🎄';
@@ -482,9 +610,20 @@ function renderFinale(state) {
   renderInfo('Finalen', title, `${mine.score} point`, `ud af ${mine.total} spillere. Tak for i aften!`);
 }
 
+let revealKey = ''; // celebrate once per answer, not on every update
+
 function renderReveal(me, result, answerText) {
   shownQuote = -1;
-  $('pr-verdict').textContent = !result ? 'For langsom!' : result.correct ? 'Rigtigt!' : 'Forkert!';
+  const verdict = !result ? 'slow' : result.correct ? 'good' : 'bad';
+  const key = `${lastState?.phase}/${answerText}/${verdict}`;
+  if (revealKey !== key) {
+    revealKey = key;
+    $('reveal-view').dataset.verdict = verdict;
+    FX.replay($('pr-verdict'), verdict === 'good' ? 'verdict-good' : 'verdict-bad');
+    if (verdict === 'good') setTimeout(() => FX.burst($('pr-verdict'), { count: 50 }), 150);
+    if (verdict === 'bad' && navigator.vibrate) navigator.vibrate([40, 40, 40]);
+  }
+  $('pr-verdict').textContent = !result ? 'For langsom! 🐌' : result.correct ? 'Rigtigt! 🎉' : 'Forkert! ❄️';
   $('pr-points').textContent = result && result.correct ? `+${result.points}` : '';
   $('pr-answer').textContent = `Svar: ${answerText}`;
   $('pr-score').textContent = `Dine point: ${me.score}`;
@@ -493,11 +632,11 @@ function renderReveal(me, result, answerText) {
 
 function renderScoreboard(state, me) {
   // Your place stays a secret until the finale, unless the game master shows the standings.
-  const show = Boolean(state.settings?.showStandings);
+  const visible = Boolean(state.settings?.showStandings);
   const rank = state.players.filter((p) => p.score > me.score).length + 1;
-  $('ps-intro').textContent = show ? 'Du endte som' : 'Runden er slut';
-  $('ps-rank').textContent = show ? `Nr. ${rank} af ${state.players.length}` : '🤫';
-  $('ps-score').textContent = show ? `${me.score} point` : 'Stillingen er hemmelig indtil finalen. Kig op på skærmen!';
+  $('ps-intro').textContent = visible ? 'Du endte som' : 'Runden er slut';
+  $('ps-rank').textContent = visible ? `Nr. ${rank} af ${state.players.length}` : '🤫';
+  $('ps-score').textContent = visible ? `${me.score} point` : 'Stillingen er hemmelig indtil finalen. Kig op på skærmen!';
   show('scoreboard');
 }
 
@@ -572,6 +711,8 @@ for (const side of ['a', 'b']) {
 
 $('buzz').addEventListener('click', () => {
   socket.emit('player:buzz');
+  FX.replay($('buzz'), 'buzzed');
+  FX.burst($('buzz'), { count: 18, spread: 0.6 });
   if (navigator.vibrate) navigator.vibrate(40);
 });
 
@@ -579,3 +720,10 @@ $('leave').addEventListener('click', () => {
   socket.emit('player:leave');
   leaveLocally();
 });
+
+// Points pop in with a bounce whenever they change.
+for (const node of document.querySelectorAll('.points')) {
+  new MutationObserver(() => {
+    if (node.id !== 'pi-big' && node.textContent) FX.replay(node, 'points-pop');
+  }).observe(node, { childList: true, characterData: true, subtree: true });
+}

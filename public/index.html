@@ -4,27 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Julefrokostspillet</title>
+  <meta name="theme-color" content="#0c1d16">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="phone-page">
+  <div class="snow" aria-hidden="true"></div>
   <main class="phone">
+    <!-- Who you are: your avatar and name, on every screen once you have joined -->
+    <header id="me-bar" class="me-bar" hidden></header>
+
     <!-- Join form -->
     <form id="join-view" hidden>
-      <h1>Julefrokostspillet</h1>
-      <p class="muted">Skriv dit navn for at være med</p>
+      <h1 class="logo">Julefrokost&shy;spillet</h1>
+      <p class="muted">Skriv dit navn, og vælg din figur</p>
       <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Dit navn" required>
       <!-- Filled in by the QR code; only typed by guests who type the address -->
       <input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Kode (står på skærmen)" required>
-      <button type="submit">Vær med</button>
+      <div id="join-picker" class="avatar-picker"></div>
+      <button type="submit">Vær med 🎄</button>
       <p id="join-error" class="error" hidden></p>
     </form>
 
     <!-- Lobby -->
     <section id="lobby-view" hidden>
+      <div id="lobby-avatar" class="lobby-avatar"></div>
       <h1 id="hello"></h1>
       <p class="muted">Du er med! Kig på den store skærm.</p>
-      <button id="buzz" class="big" type="button">Buzz!</button>
+      <button id="buzz" class="big" type="button">Buzz! 🔔</button>
+      <button id="change-avatar" class="secondary" type="button">Skift figur eller farve</button>
       <button id="leave" class="quiet" type="button">Forlad spillet</button>
+    </section>
+
+    <!-- Lobby: pick another icon or colour -->
+    <section id="avatar-view" hidden>
+      <h1>Vælg din figur</h1>
+      <div id="lobby-picker" class="avatar-picker"></div>
+      <button id="avatar-done" type="button">Færdig</button>
     </section>
 
     <!-- Quiz: pick an answer -->
@@ -127,6 +142,8 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/reconnect.js"></script>
   <script src="/numbers.js"></script>
+  <script src="/avatars.js"></script>
+  <script src="/fx.js"></script>
   <script src="/player.js"></script>
 </body>
 </html>

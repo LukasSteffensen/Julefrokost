@@ -21,6 +21,7 @@ const { createToplist } = require('./rounds/toplist');
 const { createBestFriends } = require('./rounds/bestfriends');
 const { createFinale } = require('./rounds/finale');
 const { createGuess } = require('./rounds/guess');
+const Avatars = require('./public/avatars');
 
 const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
@@ -126,7 +127,7 @@ const game = {
   // | quiz/quotes/challenge also start with 'quiz-intro' / 'quote-intro' / 'challenge-intro'
   // | finale: 'finale' (the podium at the end of the night)
   phase: 'lobby',
-  players: new Map(), // playerId -> { id, name, score, connected, socketId }
+  players: new Map(), // playerId -> { id, name, score, connected, socketId, icon, color }
   // Set by the game master on /admin.
   settings: {
     showStandings: false, // show the scores between rounds? Off: nobody sees who leads until the finale
@@ -152,11 +153,13 @@ function publicState() {
     phase: game.phase,
     settings: game.settings,
     availableRounds: Object.keys(rounds).filter((name) => !DISABLED_ROUNDS.has(name)),
-    players: [...game.players.values()].map(({ id, name, score, connected }) => ({
+    players: [...game.players.values()].map(({ id, name, score, connected, icon, color }) => ({
       id,
       name,
       score,
       connected,
+      icon,
+      color,
     })),
     quiz: quiz.publicState(),
     quote: quotes.publicState(),
@@ -361,7 +364,7 @@ io.on('connection', (socket) => {
   // puts the player back in the same seat with the same score.
   socket.on('player:join', (data, reply) => {
     if (typeof reply !== 'function') return;
-    const { playerId, name, code } = data || {};
+    const { playerId, name, code, icon, color } = data || {};
     let player = playerId ? game.players.get(playerId) : null;
 
     if (!player) {
@@ -374,7 +377,8 @@ io.on('connection', (socket) => {
         return reply({ ok: false, reason: 'code-wrong' });
       }
       codeGuesses.succeed();
-      player = { id: crypto.randomUUID(), name: clean, score: 0, connected: true, socketId: socket.id };
+      const others = [...game.players.values()];
+      player = { id: crypto.randomUUID(), name: clean, score: 0, connected: true, socketId: socket.id, ...Avatars.choose({ icon, color }, others) };
       game.players.set(player.id, player);
     } else {
       player.connected = true;
@@ -382,7 +386,16 @@ io.on('connection', (socket) => {
     }
 
     socket.data.playerId = player.id;
-    reply({ ok: true, playerId: player.id, name: player.name });
+    reply({ ok: true, playerId: player.id, name: player.name, icon: player.icon, color: player.color });
+    sendState();
+  });
+
+  // A new icon and/or colour, picked in the lobby.
+  socket.on('player:avatar', (choice) => {
+    const player = game.players.get(socket.data.playerId);
+    if (!player || !choice || typeof choice !== 'object') return;
+    const others = [...game.players.values()].filter((p) => p !== player);
+    Object.assign(player, Avatars.choose({ icon: choice.icon ?? player.icon, color: choice.color ?? player.color }, others));
     sendState();
   });
 

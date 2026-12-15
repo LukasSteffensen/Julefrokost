@@ -6,10 +6,13 @@
   <title>Julefrokostspillet – Skærm</title>
   <link rel="stylesheet" href="/style.css">
 </head>
-<body class="locked">
+<body class="locked tv">
+  <!-- Decoration: falling snow and a string of Christmas lights along the top -->
+  <div class="snow" aria-hidden="true"></div>
+  <div class="lights" aria-hidden="true"></div>
   <!-- The screen shows the guest code, so it needs the admin PIN first (remembered on this screen) -->
   <form id="gate" class="phone gate">
-    <h1>Julefrokostspillet</h1>
+    <h1 class="logo">Julefrokostspillet</h1>
     <p class="muted">Skriv admin-PIN'en for at vise spillet på denne skærm.</p>
     <input id="gate-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" required>
     <button type="submit">Vis spillet</button>
@@ -27,20 +30,21 @@
     </aside>
 
     <section>
-      <h1>Julefrokostspillet</h1>
+      <h1 class="logo logo-big"><span class="logo-star">⭐</span> Julefrokostspillet</h1>
       <h2 id="count" class="muted">Venter på spillere…</h2>
       <ul id="players" class="players"></ul>
-      <div class="host-actions admin-only">
-        <button id="start-quiz" type="button">Start quiz</button>
+      <!-- The games: every card the same size -->
+      <div class="game-grid admin-only">
+        <button id="start-quiz" class="game-card" type="button"><span class="game-icon">❓</span><b>Quiz</b><span class="game-sub">Fire svar, ét er rigtigt</span></button>
         <!-- Disabled until quotes.json has real quotes; also listed in DISABLED_ROUNDS in server.js -->
-        <button id="start-quotes" type="button" hidden>Start citater</button>
-        <button id="start-challenge" type="button">Start dyst</button>
-        <button id="start-toplist" type="button">Start toplister</button>
-        <button id="start-friends" type="button">Start bedste venner</button>
-        <button id="start-guess" type="button">Start gætteleg</button>
-        <button id="start-finale" type="button">Kår vinderen 🏆</button>
-        <button id="reset-scores" class="quiet" type="button">Nulstil point</button>
+        <button id="start-quotes" class="game-card" type="button" hidden><span class="game-icon">💬</span><b>Citater</b><span class="game-sub">Find det manglende ord</span></button>
+        <button id="start-challenge" class="game-card" type="button"><span class="game-icon">⚔️</span><b>Dyst</b><span class="game-sub">Svarene dyster to og to</span></button>
+        <button id="start-toplist" class="game-card" type="button"><span class="game-icon">📋</span><b>Toplister</b><span class="game-sub">Gæt hvad der er på listen</span></button>
+        <button id="start-friends" class="game-card" type="button"><span class="game-icon">💞</span><b>Bedste venner</b><span class="game-sub">Tænk ligesom de andre</span></button>
+        <button id="start-guess" class="game-card" type="button"><span class="game-icon">🔢</span><b>Gætteleg</b><span class="game-sub">Kom tættest på tallet</span></button>
+        <button id="start-finale" class="game-card finale-card" type="button"><span class="game-icon">🏆</span><b>Kår vinderen</b><span class="game-sub">Podiet og finalen</span></button>
       </div>
+      <button id="reset-scores" class="quiet admin-only reset-scores" type="button">Nulstil point</button>
       <p id="host-error" class="error" hidden></p>
       <p class="muted not-admin-hint">Spillederen styrer spillet fra sin telefon.</p>
     </section>
@@ -231,15 +235,15 @@
     </header>
     <div class="podium">
       <div id="fi-spot-2" class="podium-spot place-2">
-        <div class="podium-person"><span class="podium-medal">🥈</span><b class="podium-name"></b><span class="podium-score"></span></div>
+        <div class="podium-person"><span class="podium-avatar"></span><span class="podium-medal">🥈</span><b class="podium-name"></b><span class="podium-score"></span></div>
         <div class="podium-block">2</div>
       </div>
       <div id="fi-spot-1" class="podium-spot place-1">
-        <div class="podium-person"><span class="podium-medal">👑</span><b class="podium-name"></b><span class="podium-score"></span></div>
+        <div class="podium-person"><span class="podium-avatar"></span><span class="podium-medal">👑</span><b class="podium-name"></b><span class="podium-score"></span></div>
         <div class="podium-block">1</div>
       </div>
       <div id="fi-spot-3" class="podium-spot place-3">
-        <div class="podium-person"><span class="podium-medal">🥉</span><b class="podium-name"></b><span class="podium-score"></span></div>
+        <div class="podium-person"><span class="podium-avatar"></span><span class="podium-medal">🥉</span><b class="podium-name"></b><span class="podium-score"></span></div>
         <div class="podium-block">3</div>
       </div>
     </div>
@@ -274,6 +278,8 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/reconnect.js"></script>
   <script src="/numbers.js"></script>
+  <script src="/avatars.js"></script>
+  <script src="/fx.js"></script>
   <script src="/music.js"></script>
   <script src="/host.js"></script>
 </body>

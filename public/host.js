@@ -81,7 +81,26 @@ $('unlock').addEventListener('click', () => {
   if (pin && pin.trim()) unlock(pin.trim(), false);
 });
 
+// Avatars: find a player's icon and colour by id, or by name where a round only sends names.
+let currentPlayers = [];
+function playerFor(idOrName) {
+  return currentPlayers.find((p) => p.id === idOrName) ?? currentPlayers.find((p) => p.name === idOrName) ?? null;
+}
+function avatarOf(idOrName, className = 'avatar-sm') {
+  return Avatars.badge(playerFor(idOrName), className);
+}
+
+// Each screen slides in when it appears.
+let shownScreen = '';
+function screenChanged(state) {
+  const screen = [...document.querySelectorAll('body > main')].find((m) => !m.hidden);
+  if (!screen || screen.id === shownScreen) return;
+  shownScreen = screen.id;
+  FX.replay(screen, 'screen-in');
+}
+
 socket.on('state', (state) => {
+  currentPlayers = state.players;
   const inQuiz = state.phase === 'question' || state.phase === 'reveal';
   $('lobby-view').hidden = state.phase !== 'lobby';
   const inQuote = state.phase === 'quote' || state.phase === 'quote-reveal';
@@ -114,6 +133,8 @@ socket.on('state', (state) => {
   if (!inFriends) stopArena();
   if (!inFinale) { finaleKey = ''; $('fi-rest').dataset.key = ''; stopConfetti(); }
   if (!inIntro) introKey = '';
+  screenChanged(state);
+  document.body.dataset.phase = state.phase;
   music.update(state); // music.js: picks the music that fits this screen
 });
 
@@ -123,6 +144,8 @@ function endLabel(state) {
 }
 
 // ---------- Lobby ----------
+
+const seenInLobby = new Set(); // new players get a big entrance
 
 function renderLobby(state) {
   const n = state.players.length;
@@ -134,9 +157,16 @@ function renderLobby(state) {
       li.className = 'player' + (p.connected ? '' : ' offline');
       li.dataset.id = p.id;
 
+      li.style.setProperty('--avatar', Avatars.hex(p.color));
+      if (!seenInLobby.has(p.id)) {
+        seenInLobby.add(p.id);
+        li.classList.add('arrive');
+      }
+
       const name = document.createElement('span');
       // textContent: never treated as HTML. Scores only if the standings aren't secret.
       name.textContent = p.score && state.settings?.showStandings ? `${p.name} · ${p.score}` : p.name;
+      li.append(Avatars.badge(p, 'avatar-md'));
 
       const kick = document.createElement('button');
       kick.type = 'button';
@@ -157,6 +187,7 @@ socket.on('buzz', (playerId) => {
   li.classList.remove('buzz');
   void li.offsetWidth; // restart the animation
   li.classList.add('buzz');
+  FX.burst(li, { count: 16, spread: 0.5, colors: [Avatars.hex(playerFor(playerId)?.color), '#e9b94a', '#ffffff'] });
   setTimeout(() => li.classList.remove('buzz'), 600);
 });
 
@@ -190,10 +221,15 @@ function renderQuiz(state) {
   $('q-meta').textContent = [q.category, `Spørgsmål ${q.index + 1} af ${q.total}`].filter(Boolean).join(' · ');
   $('q-text').textContent = q.text;
 
+  const optionsKey = `${q.index}/${revealed}`;
+  const fresh = $('q-options').dataset.key !== optionsKey;
+  $('q-options').dataset.key = optionsKey;
+  $('q-options').classList.toggle('dealt', fresh && !revealed);
   $('q-options').replaceChildren(
     ...q.options.map((text, i) => {
       const li = document.createElement('li');
       li.className = `option opt-${i}`;
+      li.style.setProperty('--i', i);
       if (revealed) li.classList.add(i === q.answer ? 'correct' : 'wrong');
 
       const letter = document.createElement('span');
@@ -215,6 +251,11 @@ function renderQuiz(state) {
     })
   );
 
+  if (fresh && revealed) {
+    setTimeout(() => FX.burst($('q-options').children[q.answer], { count: 60, spread: 1.4 }), 250);
+  }
+  if (fresh && !revealed) FX.replay($('q-text'), 'question-in');
+
   const connected = state.players.filter((p) => p.connected).length;
   $('q-status').textContent = revealed
     ? `${q.counts[q.answer]} svarede rigtigt`
@@ -228,7 +269,11 @@ function renderQuiz(state) {
 const timerBars = document.querySelectorAll('.timer-bar');
 function tickTimer() {
   const left = Math.max(0, deadline - performance.now());
-  for (const bar of timerBars) bar.style.width = `${(left / durationMs) * 100}%`;
+  const urgent = deadline > 0 && left > 0 && left < 5000;
+  for (const bar of timerBars) {
+    bar.style.width = `${(left / durationMs) * 100}%`;
+    bar.parentElement.classList.toggle('urgent', urgent);
+  }
   requestAnimationFrame(tickTimer);
 }
 tickTimer();
@@ -264,7 +309,7 @@ function renderQuote(state) {
         btn.type = 'button';
         const name = document.createElement('b');
         name.textContent = guess.name;
-        btn.append(name, ` ${guess.text}`);
+        btn.append(avatarOf(guess.name), name, ` ${guess.text}`);
         btn.addEventListener('click', () => showFeatured(guess));
         li.append(btn);
         return li;
@@ -328,7 +373,7 @@ function renderGuess(state) {
       ...r.guesses.map((guess) => {
         const li = document.createElement('li');
         if (!guess.closest) li.classList.add('not-closest');
-        li.append(el('b', '', guess.name), el('span', 'score', `+${guess.points}`));
+        li.append(avatarOf(guess.name), el('b', '', guess.name), el('span', 'score', `+${guess.points}`));
         return li;
       })
     );
@@ -414,7 +459,9 @@ function drawGuessChart(r) {
     marker.style.setProperty('--lane', p.lane);
     marker.style.setProperty('--delay', `${Numbers.revealGuessDelayMs(order.indexOf(p)) / 1000}s`);
     const label = el('div', 'chart-label');
-    label.append(el('b', '', p.g.name), el('span', '', `${p.edge ? (p.x < 50 ? '◀ ' : '') : ''}${shortNumber(p.g.value)}${p.edge && p.x > 50 ? ' ▶' : ''}`));
+    const who = el('b', '');
+    who.append(avatarOf(p.g.name, 'avatar-xs'), ` ${p.g.name}`);
+    label.append(who, el('span', '', `${p.edge ? (p.x < 50 ? '◀ ' : '') : ''}${shortNumber(p.g.value)}${p.edge && p.x > 50 ? ' ▶' : ''}`));
     marker.append(label, el('span', 'chart-stem'), el('span', 'chart-dot'));
     marker.style.left = `${p.x}%`;
     chart.append(marker);
@@ -479,6 +526,15 @@ function renderChallenge(state) {
       $(`ch-${side}-votes`).textContent = mine ? voteLine(mine) : '';
       $(`ch-${side}`).className =
         'duel-card' + (!r || mine.points === other.points ? '' : mine.points > other.points ? ' winner' : ' loser');
+    }
+
+    // Each duel: the cards fly in from the sides; the winner gets confetti.
+    const duelKey = `${c.category}/${c.duelIndex}/${r ? 'result' : 'vote'}`;
+    if ($('ch-duel').dataset.key !== duelKey) {
+      $('ch-duel').dataset.key = duelKey;
+      if (!r) FX.replay($('ch-duel'), 'duel-in');
+      const winner = r && r.a.points !== r.b.points ? $(r.a.points > r.b.points ? 'ch-a' : 'ch-b') : null;
+      if (winner) setTimeout(() => FX.burst(winner, { count: 70, spread: 1.4 }), 200);
     }
 
     $('ch-status').textContent = voting
@@ -587,7 +643,11 @@ function renderToplistTeams(t) {
       const li = el('li', `team-card team-${i % 6}`);
       li.style.setProperty('--i', i);
       const members = el('ul');
-      members.append(...side.members.map((name) => el('li', '', name)));
+      members.append(...side.members.map((name) => {
+        const m = el('li', 'member');
+        m.append(avatarOf(name), el('span', '', name));
+        return m;
+      }));
       li.append(el('h2', '', side.label), members);
       return li;
     })
@@ -808,7 +868,9 @@ function renderFriendsIntro(f) {
 }
 
 function colorFor(state, id) {
-  const i = state.players.findIndex((p) => p.id === id);
+  const p = state.players.find((pl) => pl.id === id);
+  if (p?.color) return Avatars.hex(p.color);
+  const i = state.players.findIndex((pl) => pl.id === id);
   return BLOB_COLORS[(i < 0 ? 0 : i) % BLOB_COLORS.length];
 }
 
@@ -830,7 +892,7 @@ function renderFriendsPlay(state) {
     let node = arena.nodes.get(p.id);
     if (!node) {
       const blob = el('div', 'blob');
-      blob.append(el('b', 'blob-name'), el('span', 'blob-count'));
+      blob.append(el('b', 'blob-name'), el('span', 'blob-count'), el('span', 'blob-icon'));
       blob.style.setProperty('--wobble-delay', `${-Math.random() * 6}s`);
       box.append(blob);
       // Placed on the first frame where the arena has a size (it may still be hidden now).
@@ -844,6 +906,7 @@ function renderFriendsPlay(state) {
     node.el.classList.toggle('offline', !p.connected);
     node.el.children[0].textContent = p.name;
     node.el.children[1].textContent = `${count} svar`;
+    node.el.children[2].textContent = Avatars.emoji(p.icon);
   });
 
   // A line between every pair that has something in common: the more, the thicker.
@@ -1054,7 +1117,7 @@ function renderFriendsResult(state) {
   const blob = (id, name) => {
     const b = el('div', 'blob big');
     b.style.setProperty('--c', colorFor(state, id));
-    b.append(el('b', 'blob-name', name));
+    b.append(el('span', 'blob-icon', Avatars.emoji(playerFor(id)?.icon)), el('b', 'blob-name', name));
     return b;
   };
   if (best) {
@@ -1078,9 +1141,9 @@ function renderFriendsResult(state) {
       li.style.setProperty('--i', i);
       li.style.setProperty('--c', colorFor(state, s.id));
       const head = el('div', 'bf-pair-head');
-      head.append(el('b', '', s.name));
+      head.append(avatarOf(s.id), el('b', '', s.name));
       if (s.friendId) {
-        head.append(el('span', 'bf-pair-heart', '💞'), el('b', '', s.friendName), el('span', 'bf-pair-n', s.strength));
+        head.append(el('span', 'bf-pair-heart', '💞'), avatarOf(s.friendId), el('b', '', s.friendName), el('span', 'bf-pair-n', s.strength));
         li.append(head, el('p', 'muted', s.words.join(' · ')));
       } else {
         li.append(head, el('p', 'muted', 'Ingen fælles svar denne gang'));
@@ -1201,6 +1264,12 @@ function renderFinale(state) {
     box.hidden = spot > f.playerCount;
     box.classList.toggle('shown', !!entry);
     box.querySelector('.podium-name').textContent = entry?.name ?? '';
+    box.querySelector('.podium-avatar').replaceChildren(...(entry ? [avatarOf(entry.name, 'avatar-podium')] : []));
+    if (entry && box.dataset.shown !== entry.name) {
+      box.dataset.shown = entry.name;
+      setTimeout(() => FX.burst(box.querySelector('.podium-person'), { count: spot === 1 ? 120 : 50, spread: spot === 1 ? 2 : 1 }), 350);
+    }
+    if (!entry) box.dataset.shown = '';
     box.querySelector('.podium-score').textContent = entry ? `${entry.score} point` : '';
   }
 
@@ -1213,7 +1282,7 @@ function renderFinale(state) {
       ...rest.map((e, i) => {
         const li = el('li', 'finale-rest-item');
         li.style.setProperty('--i', rest.length - 1 - i);
-        li.append(el('span', 'finale-rest-place', `${e.place}.`), el('b', '', e.name), el('span', 'finale-rest-score', e.score));
+        li.append(el('span', 'finale-rest-place', `${e.place}.`), avatarOf(e.name), el('b', '', e.name), el('span', 'finale-rest-score', e.score));
         return li;
       })
     );
@@ -1269,12 +1338,15 @@ function renderScoreboard(state) {
   $('scores').replaceChildren(
     ...ranked.map((p) => {
       const li = document.createElement('li');
+      li.style.setProperty('--i', ranked.indexOf(p));
+      li.style.setProperty('--avatar', Avatars.hex(p.color));
       const name = document.createElement('span');
+      name.className = 'score-name';
       name.textContent = p.name;
       const score = document.createElement('span');
       score.className = 'score';
       score.textContent = p.score;
-      li.append(name, score);
+      li.append(Avatars.badge(p, 'avatar-md'), name, score);
       return li;
     })
   );

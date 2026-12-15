@@ -7,7 +7,8 @@
   <title>Julefrokostspillet – Styring</title>
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="phone-page">
+  <div class="snow" aria-hidden="true"></div>
   <main class="phone admin">
     <!-- Unlock with the admin PIN (shown in the console on the pc, and in admin-pin.txt) -->
     <form id="login-view" hidden>
@@ -29,7 +30,7 @@
 
       <button id="ad-next" class="big" type="button"></button>
 
-      <div id="ad-start" class="admin-start"></div>
+      <div id="ad-start" class="admin-start game-grid"></div>
       <p id="ad-error" class="error" hidden></p>
 
       <section class="admin-section">
@@ -70,6 +71,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/reconnect.js"></script>
+  <script src="/avatars.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

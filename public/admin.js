@@ -3,14 +3,15 @@
 const socket = io();
 keepConnected(socket); // reconnect right away after a network change (reconnect.js)
 const PIN_KEY = 'julefrokost.adminPin';
+// The games in the lobby: every button the same size, with an icon.
 const ROUND_BUTTONS = {
-  quiz: 'Start quiz',
-  quotes: 'Start citater',
-  challenge: 'Start dyst',
-  toplist: 'Start toplister',
-  friends: 'Start bedste venner',
-  guess: 'Start gætteleg',
-  finale: 'Kår vinderen 🏆',
+  quiz: ['❓', 'Quiz'],
+  quotes: ['💬', 'Citater'],
+  challenge: ['⚔️', 'Dyst'],
+  toplist: ['📋', 'Toplister'],
+  friends: ['💞', 'Bedste venner'],
+  guess: ['🔢', 'Gætteleg'],
+  finale: ['🏆', 'Kår vinderen'],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -316,7 +317,9 @@ function render(state) {
   if (inLobby) {
     $('ad-start').replaceChildren(
       ...state.availableRounds.map((name) => {
-        const btn = el('button', name === 'finale' ? 'finale-button' : '', ROUND_BUTTONS[name] ?? `Start ${name}`);
+        const [icon, label] = ROUND_BUTTONS[name] ?? ['🎲', name];
+        const btn = el('button', name === 'finale' ? 'game-card finale-card' : 'game-card');
+        btn.append(el('span', 'game-icon', icon), el('b', '', label));
         btn.type = 'button';
         btn.addEventListener('click', () => startRound(name));
         return btn;
@@ -338,7 +341,7 @@ function render(state) {
   $('ad-players').replaceChildren(
     ...ranked.map((p) => {
       const li = el('li', p.connected ? '' : 'offline');
-      li.append(el('span', 'admin-player-name', p.name), el('span', 'admin-player-score', showScores ? p.score : ''));
+      li.append(Avatars.badge(p, 'avatar-sm'), el('span', 'admin-player-name', p.name), el('span', 'admin-player-score', showScores ? p.score : ''));
       const kick = el('button', 'quiet', '✕');
       kick.type = 'button';
       kick.title = `Fjern ${p.name}`;
