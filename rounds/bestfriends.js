@@ -16,8 +16,13 @@ const { normalize, editDistance } = require('./text');
 
 const PROMPTS_FILE = path.join(__dirname, '..', 'bestfriends.json');
 const PLAY_TIME_MS = 60_000;
-const MATCH_POINTS = 100; // to both players, every time they share an answer
-const BEST_FRIENDS_BONUS = 500; // to both of the best friends at the end
+const { GAME_POINTS, nice } = require('./scoring');
+// Points to both players, every time they share an answer. With more players
+// there are more people to match with, so each match is worth less: a good
+// player ends up with about the same share of the game's budget either way.
+// (Tuned for about 10-12 answers a minute, many of them shared.)
+const MATCH_SHARE = 0.06; // of GAME_POINTS, divided by the number of other players
+const BEST_FRIENDS_BONUS = nice(GAME_POINTS / 6); // to both of the best friends at the end
 const MIN_ANSWER_LENGTH = 2; // letters/digits, after punctuation and "en"/"et" are stripped
 const MAX_ANSWER_LENGTH = 40;
 const MAX_ANSWERS = 100; // per player: plenty for two minutes
@@ -70,6 +75,7 @@ function createBestFriends(game, sendState) {
   let result = null;
   let startedAt = 0;
   let timer = null;
+  let matchPoints = 0;
 
   const active = () => game.phase.startsWith('friends-');
   const nameOf = (id) => game.players.get(id)?.name ?? 'En, der er gået';
@@ -81,6 +87,7 @@ function createBestFriends(game, sendState) {
     if (prompts.length === 0) throw new Error('Ingen kategorier fundet i bestfriends.json');
     const connected = [...game.players.values()].filter((p) => p.connected);
     if (connected.length < 2) throw new Error('Der skal være mindst to spillere med');
+    matchPoints = nice((GAME_POINTS * MATCH_SHARE) / (connected.length - 1));
     const fresh = prompts.filter((p) => p !== lastPrompt);
     prompt = (fresh.length ? fresh : prompts)[Math.floor(Math.random() * (fresh.length || prompts.length))];
     lastPrompt = prompt;
@@ -152,8 +159,8 @@ function createBestFriends(game, sendState) {
       link.reachedAt = Date.now();
       link.words.push(hit.text); // whoever wrote it first decides the spelling
       links.set(k, link);
-      award(playerId, MATCH_POINTS);
-      award(otherId, MATCH_POINTS);
+      award(playerId, matchPoints);
+      award(otherId, matchPoints);
       seq += 1;
       events.push({ seq, a: otherId, b: playerId });
       lastMatch.set(playerId, { seq, withId: otherId, text: hit.text });
@@ -163,7 +170,7 @@ function createBestFriends(game, sendState) {
     if (events.length > EVENT_LOG) events = events.slice(-EVENT_LOG);
 
     feedback.set(playerId, matchedIds.length
-      ? { status: 'match', text, with: matchedIds.map(nameOf), points: MATCH_POINTS * matchedIds.length }
+      ? { status: 'match', text, with: matchedIds.map(nameOf), points: matchPoints * matchedIds.length }
       : { status: 'saved', text });
     sendState();
   }
@@ -224,7 +231,7 @@ function createBestFriends(game, sendState) {
     const playing = game.phase === 'friends-play';
     return {
       prompt,
-      rules: { seconds: PLAY_TIME_MS / 1000, matchPoints: MATCH_POINTS, bonus: BEST_FRIENDS_BONUS },
+      rules: { seconds: PLAY_TIME_MS / 1000, matchPoints, bonus: BEST_FRIENDS_BONUS },
       durationMs: PLAY_TIME_MS,
       remainingMs: playing ? Math.max(0, PLAY_TIME_MS - (Date.now() - startedAt)) : 0,
       links: [...links.values()].map(({ a, b, strength }) => ({ a, b, strength })),

@@ -28,19 +28,25 @@ const LISTS_FILE = path.join(__dirname, '..', 'toplists.json');
 const MODES = ['speed', 'teams', 'turns'];
 const TEAMS_ENABLED = false; // set to true to bring the team lists back
 const MAX_GUESS_LENGTH = 60;
+const { perRound, nice } = require('./scoring');
+// Points: every list is worth an equal share of the game's budget (scoring.js),
+// so the game as a whole is worth the same however many lists it has.
 
 // Speed lists
 const SPEED_TIME_MS = 120_000;
-const SPEED_BASE_POINTS = 150;
-const SPEED_POINTS_PER_RANK = 3; // higher up the list = worth more: #1 gives the most, the last entry the least
+// An entry is worth on average (list budget x players / entries), so if half the
+// list is found, the average player gets half the list's budget, whatever the
+// number of players or entries. #1 is worth 1.5x the average, the last 0.5x.
+const SPEED_TOP_FACTOR = 1.5;
+const SPEED_BOTTOM_FACTOR = 0.5;
 
 // Turn-based lists
 const TEAM_SIZE = 3;
 const GUESSES_PER_SIDE = 2; // each player (or team) gets this many tries at the top, unless the list sets "guesses"
 const TURN_TIME_MS = 45_000;
 const RESULT_TIME_MS = 7_000; // the result stays up this long, unless the host skips ahead
-const MIN_POINTS = 100; // on the list, but at the very bottom
-const MAX_POINTS = 1000; // exactly #1
+// Exactly #1 gives the list's budget split over a player's guesses; the very bottom 10 % of that.
+const MIN_SHARE = 0.1;
 const TEAM_NAMES = [
   'Nisserne', 'Rensdyrene', 'Julebukkene', 'Snemændene', 'Pebernødderne', 'Risengrødene',
   'Gløggerne', 'Flæskestegene', 'Brunkagerne', 'Julestjernerne', 'Mandelgaverne', 'Æbleskiverne',
@@ -171,6 +177,10 @@ function createToplist(game, sendState) {
   let result = null;
   let startedAt = 0;
   let timer = null;
+  let listPoints = 0; // the budget for each list
+  let maxPoints = 0; // turn lists: for exactly #1
+  let minPoints = 0; // turn lists: for the very bottom
+  let speedAverage = 0; // speed lists: what an entry is worth on average
 
   const active = () => game.phase.startsWith('toplist');
   const current = () => lists[index];
@@ -186,6 +196,7 @@ function createToplist(game, sendState) {
     if (loaded.length === 0) throw new Error('Ingen lister med svar fundet i toplists.json');
     if (connected().length === 0) throw new Error('Ingen spillere er med endnu');
     lists = loaded;
+    listPoints = perRound(lists.length);
     teams = null;
     index = -1;
     nextList();
@@ -204,6 +215,10 @@ function createToplist(game, sendState) {
     turns = [];
     turnIndex = -1;
     sides = [];
+    if (index < lists.length) {
+      maxPoints = nice(listPoints / current().guesses);
+      minPoints = nice(maxPoints * MIN_SHARE);
+    }
     // Every list opens with its rules; the host presses continue to begin.
     game.phase = index >= lists.length ? 'scoreboard' : 'toplist-intro';
     sendState();
@@ -213,6 +228,7 @@ function createToplist(game, sendState) {
     const { mode } = current();
     let freshTeams = false;
     if (mode === 'speed') {
+      speedAverage = (listPoints * Math.max(1, connected().length)) / current().entries.length;
       game.phase = 'toplist-speed';
       startedAt = Date.now();
       timer = setTimeout(reveal, SPEED_TIME_MS);
@@ -271,7 +287,7 @@ function createToplist(game, sendState) {
     const matches = findEntries(current(), text);
     const entry = matches.find((e) => !claims.has(e.rank));
     if (entry) {
-      const points = SPEED_BASE_POINTS + SPEED_POINTS_PER_RANK * (current().entries.length - entry.rank + 1);
+      const points = speedPointsFor(entry.rank);
       const side = { name: null, memberIds: [playerId] };
       claims.set(entry.rank, side);
       award(side, points, entry.rank);
@@ -289,6 +305,12 @@ function createToplist(game, sendState) {
     }
     if (claims.size === current().entries.length) reveal();
     else sendState();
+  }
+
+  function speedPointsFor(rank) {
+    const last = current().entries.length;
+    const factor = SPEED_BOTTOM_FACTOR + ((SPEED_TOP_FACTOR - SPEED_BOTTOM_FACTOR) * (last - rank)) / (last - 1);
+    return Math.max(5, Math.round((speedAverage * factor) / 5) * 5);
   }
 
   function reveal() {
@@ -320,7 +342,7 @@ function createToplist(game, sendState) {
 
   function pointsFor(rank) {
     const last = current().entries.length;
-    return Math.round(MIN_POINTS + ((MAX_POINTS - MIN_POINTS) * (last - rank)) / (last - 1));
+    return Math.round(minPoints + ((maxPoints - minPoints) * (last - rank)) / (last - 1));
   }
 
   function turnGuess(playerId, text) {
@@ -395,7 +417,7 @@ function createToplist(game, sendState) {
         turnSeconds: TURN_TIME_MS / 1000,
         guessesPerSide: list.guesses,
         teamSize: TEAM_SIZE,
-        maxPoints: MAX_POINTS,
+        maxPoints,
       },
       turnNumber: turnIndex + 1,
       turnCount: turns.length,

@@ -8,8 +8,10 @@ const { normalize, editDistance } = require('./text');
 
 const QUOTES_FILE = path.join(__dirname, '..', 'quotes.json');
 const QUOTE_TIME_MS = 40_000; // typing takes longer than tapping
-const BASE_POINTS = 800;
-const SPEED_POINTS = 200;
+const { perRound, nice } = require('./scoring');
+// Each quote is worth an equal share of the game's budget (see scoring.js):
+// most of it for the right word, a little extra for speed.
+const SPEED_SHARE = 0.2;
 const MAX_ANSWER_LENGTH = 40;
 
 // Exact match, or one typo away when the word has 5+ letters.
@@ -46,6 +48,8 @@ function createQuotes(game, sendState) {
   let revealData = null;
   let startedAt = 0;
   let timer = null;
+  let basePoints = 0;
+  let speedPoints = 0;
 
   const active = () => game.phase === 'quote' || game.phase === 'quote-reveal';
   const current = () => quotes[index];
@@ -54,6 +58,9 @@ function createQuotes(game, sendState) {
   function start() {
     quotes = loadQuotes();
     if (quotes.length === 0) throw new Error('Ingen citater med et [hul] fundet i quotes.json');
+    const perQuote = perRound(quotes.length);
+    speedPoints = nice(perQuote * SPEED_SHARE);
+    basePoints = perQuote - speedPoints;
     index = -1;
     game.phase = 'quote-intro'; // the rules first; the host starts the first quote
     sendState();
@@ -96,7 +103,7 @@ function createQuotes(game, sendState) {
       if (!player) continue;
       const correct = isCorrect(a.text, current().accepted);
       const speed = 1 - Math.min(a.ms, QUOTE_TIME_MS) / QUOTE_TIME_MS;
-      const points = correct ? Math.round(BASE_POINTS + SPEED_POINTS * speed) : 0;
+      const points = correct ? Math.round(basePoints + speedPoints * speed) : 0;
       player.score += points;
       results.set(playerId, { correct, points });
       if (correct) correctNames.push(player.name);
@@ -128,7 +135,7 @@ function createQuotes(game, sendState) {
     if (game.phase === 'quote-intro') {
       return {
         total: quotes.length,
-        rules: { seconds: QUOTE_TIME_MS / 1000, basePoints: BASE_POINTS, speedPoints: SPEED_POINTS },
+        rules: { seconds: QUOTE_TIME_MS / 1000, basePoints, speedPoints },
       };
     }
     if (!active()) return null;

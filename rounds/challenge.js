@@ -1,7 +1,8 @@
 // Challenge round: category duels.
 // Everyone types an answer in a category (e.g. "Drinks"). The answers are then
 // paired up into duels, and for each duel every player votes for their favourite.
-// Each vote is worth 1000 / (number of players) points to whoever wrote the answer.
+// Each vote is worth a share of the game's budget (scoring.js) to whoever wrote the
+// answer: an answer that gets every vote in its duel earns the whole budget.
 // Phases: 'challenge-intro' (the rules) -> 'challenge-write' -> ('challenge-vote' -> 'challenge-result') per duel -> 'scoreboard'
 
 const fs = require('fs');
@@ -12,7 +13,7 @@ const WRITE_TIME_MS = 60_000;
 const VOTE_TIME_MS = 20_000;
 const MAX_ANSWER_LENGTH = 40;
 const MIN_PLAYERS = 3; // two answers to duel, plus at least one person left to vote
-const POINTS_POOL = 1000; // shared out per duel: every vote is worth POINTS_POOL / players
+const { GAME_POINTS, nice } = require('./scoring');
 
 function shuffle(list) {
   const a = [...list];
@@ -66,7 +67,8 @@ function createChallenge(game, sendState) {
     category = unused[Math.floor(Math.random() * unused.length)];
     usedCategories.add(category);
 
-    pointsPerVote = Math.round(POINTS_POOL / players.length);
+    // Everyone but the two authors votes in a duel.
+    pointsPerVote = nice(GAME_POINTS / Math.max(1, players.length - 2));
     answers = new Map();
     duels = [];
     duelIndex = -1;

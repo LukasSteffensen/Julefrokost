@@ -6,8 +6,10 @@ const path = require('path');
 
 const QUESTIONS_FILE = path.join(__dirname, '..', 'questions.json');
 const QUESTION_TIME_MS = 20_000;
-const BASE_POINTS = 500; // for a correct answer
-const SPEED_POINTS = 500; // extra, shrinking to 0 as the timer runs out
+const { perRound, nice } = require('./scoring');
+// Each question is worth an equal share of the game's budget (see scoring.js):
+// half for a correct answer, half extra for speed, shrinking to 0 as the timer runs out.
+const SPEED_SHARE = 0.5;
 
 function loadQuestions() {
   const raw = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
@@ -31,6 +33,8 @@ function createQuiz(game, sendState) {
   let results = new Map(); // playerId -> { correct, points } for the revealed question
   let startedAt = 0;
   let timer = null;
+  let basePoints = 0;
+  let speedPoints = 0;
 
   const current = () => questions[index];
 
@@ -38,6 +42,9 @@ function createQuiz(game, sendState) {
   function start() {
     questions = loadQuestions();
     if (questions.length === 0) throw new Error('Ingen gyldige spørgsmål fundet i questions.json');
+    const perQuestion = perRound(questions.length);
+    speedPoints = nice(perQuestion * SPEED_SHARE);
+    basePoints = perQuestion - speedPoints;
     index = -1;
     game.phase = 'quiz-intro'; // the rules first; the host starts the first question
     sendState();
@@ -76,7 +83,7 @@ function createQuiz(game, sendState) {
       if (!player) continue;
       const correct = a.choice === current().answer;
       const speed = 1 - Math.min(a.ms, QUESTION_TIME_MS) / QUESTION_TIME_MS;
-      const points = correct ? Math.round(BASE_POINTS + SPEED_POINTS * speed) : 0;
+      const points = correct ? Math.round(basePoints + speedPoints * speed) : 0;
       player.score += points;
       results.set(playerId, { correct, points });
     }
@@ -100,7 +107,7 @@ function createQuiz(game, sendState) {
     if (game.phase === 'quiz-intro') {
       return {
         total: questions.length,
-        rules: { seconds: QUESTION_TIME_MS / 1000, basePoints: BASE_POINTS, speedPoints: SPEED_POINTS },
+        rules: { seconds: QUESTION_TIME_MS / 1000, basePoints, speedPoints },
       };
     }
     if (game.phase !== 'question' && game.phase !== 'reveal') return null;

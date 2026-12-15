@@ -10,8 +10,10 @@ const { parseNumber, evaluate, formatNumber, formatExpression } = require('../pu
 
 const GUESSES_FILE = path.join(__dirname, '..', 'guesses.json');
 const GUESS_TIME_MS = 45_000; // big numbers take a moment to think about
-const CLOSE_POINTS = 700; // for an exact guess, shrinking to 0 at 10x too high or too low
-const CLOSEST_POINTS = 300; // extra for whoever is closest (shared on a tie)
+const { perRound, nice } = require('./scoring');
+// Each question is worth an equal share of the game's budget (see scoring.js):
+const CLOSEST_SHARE = 0.3; // extra for whoever is closest (shared on a tie)
+// and the rest for being close: all of it for an exact guess, shrinking to 0 at 10x too high or too low.
 const MAX_GUESS_LENGTH = 30;
 
 function loadQuestions() {
@@ -54,6 +56,8 @@ function createGuess(game, sendState) {
   let revealData = null;
   let startedAt = 0;
   let timer = null;
+  let closePoints = 0;
+  let closestPoints = 0;
 
   const active = () => game.phase === 'guess' || game.phase === 'guess-reveal';
   const current = () => questions[index];
@@ -62,6 +66,9 @@ function createGuess(game, sendState) {
   function start() {
     questions = loadQuestions();
     if (questions.length === 0) throw new Error('Ingen gyldige spørgsmål fundet i guesses.json');
+    const perQuestion = perRound(questions.length);
+    closestPoints = nice(perQuestion * CLOSEST_SHARE);
+    closePoints = perQuestion - closestPoints;
     index = -1;
     game.phase = 'guess-intro';
     sendState();
@@ -120,7 +127,7 @@ function createGuess(game, sendState) {
       if (i === 0 || compare(row, rows[i - 1]) !== 0) rank = i + 1; // ties share a place
       const closest = compare(row, best) === 0;
       const points =
-        Math.round(CLOSE_POINTS * Math.max(0, 1 - row.factor)) + (closest ? Math.round(CLOSEST_POINTS / winners) : 0);
+        Math.round(closePoints * Math.max(0, 1 - row.factor)) + (closest ? Math.round(closestPoints / winners) : 0);
       row.player.score += points;
       row.rank = rank;
       row.points = points;
@@ -163,7 +170,7 @@ function createGuess(game, sendState) {
     if (game.phase === 'guess-intro') {
       return {
         total: questions.length,
-        rules: { seconds: GUESS_TIME_MS / 1000, closePoints: CLOSE_POINTS, closestPoints: CLOSEST_POINTS },
+        rules: { seconds: GUESS_TIME_MS / 1000, closePoints, closestPoints },
       };
     }
     if (!active()) return null;
