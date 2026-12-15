@@ -22,6 +22,7 @@ const { createBestFriends } = require('./rounds/bestfriends');
 const { createFinale } = require('./rounds/finale');
 const { createGuess } = require('./rounds/guess');
 const Avatars = require('./public/avatars');
+const { createTeaser } = require('./rounds/teaser');
 
 const PORT = process.env.PORT || 3000;
 // Set this when using a tunnel or cloud host, e.g. PUBLIC_URL=https://xyz.trycloudflare.com
@@ -148,6 +149,12 @@ const rounds = { quiz, quotes, challenge, toplist, friends, guess: guessing, fin
 // Rounds that can't be started yet. Remove a name to switch it back on (and unhide its lobby button).
 const DISABLED_ROUNDS = new Set(['quotes']); // quotes.json only has placeholder examples so far
 
+// A small peek at the secret standings after each game (rounds/teaser.js).
+const teaser = createTeaser();
+let currentRound = null; // the game being played, so we know which one just ended
+let lastPhase = 'lobby';
+const playableGames = () => Object.keys(rounds).filter((n) => n !== 'finale' && !DISABLED_ROUNDS.has(n));
+
 function publicState() {
   return {
     phase: game.phase,
@@ -168,11 +175,17 @@ function publicState() {
     friends: friends.publicState(),
     guess: guessing.publicState(),
     finale: finale.publicState(),
+    // Only while the standings are secret; the full list needs no teaser.
+    teaser: game.phase === 'scoreboard' && !game.settings.showStandings ? teaser.current() : null,
   };
 }
 
 // The shared screen gets the public state; each phone also gets its own private part.
 function sendState() {
+  if (game.phase === 'scoreboard' && lastPhase !== 'scoreboard') {
+    teaser.gameEnded(currentRound, [...game.players.values()], (played) => playableGames().filter((n) => !played.has(n)));
+  }
+  lastPhase = game.phase;
   const state = publicState();
   io.to('hosts').emit('state', state);
   for (const p of game.players.values()) {
@@ -314,6 +327,7 @@ io.on('connection', (socket) => {
   onAdmin('host:start-round', (name, reply) => {
     if (game.phase !== 'lobby' || !Object.hasOwn(rounds, name) || DISABLED_ROUNDS.has(name)) return;
     try {
+      currentRound = name;
       rounds[name].start();
     } catch (err) {
       console.error(err.message);
@@ -334,6 +348,7 @@ io.on('connection', (socket) => {
 
   onAdmin('host:reset-scores', () => {
     for (const p of game.players.values()) p.score = 0;
+    teaser.reset(); // a new game night: every teaser and every game again
     sendState();
   });
 

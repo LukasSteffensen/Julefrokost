@@ -1135,7 +1135,7 @@ button:disabled { box-shadow: none; }
     radial-gradient(2px 2px at 300px 110px, #fff, transparent),
     radial-gradient(3px 3px at 50px 230px, rgba(255, 255, 255, 0.8), transparent);
   background-size: 340px 260px;
-  animation: snow-fall 18s linear infinite;
+  animation: snow-fall 18s linear infinite, snow-sway 9s ease-in-out infinite;
 }
 .snow::after {
   content: "";
@@ -1146,10 +1146,13 @@ button:disabled { box-shadow: none; }
     radial-gradient(3px 3px at 200px 20px, rgba(255, 255, 255, 0.6), transparent),
     radial-gradient(6px 6px at 330px 200px, rgba(255, 255, 255, 0.5), transparent);
   background-size: 420px 320px;
-  animation: snow-fall-big 11s linear infinite;
+  animation: snow-fall-big 11s linear infinite, snow-sway 6s ease-in-out -2s infinite;
 }
-@keyframes snow-fall { to { background-position: 60px 260px, -40px 260px, 30px 260px, -20px 260px, 50px 260px, -30px 260px; } }
-@keyframes snow-fall-big { to { background-position: -50px 320px, 40px 320px, -20px 320px; } }
+/* The flakes fall exactly one tile per loop, so the loop never shows a jump.
+   The sideways drift is a separate sway of the whole layer. */
+@keyframes snow-fall { to { background-position: 0 260px, 0 260px, 0 260px, 0 260px, 0 260px, 0 260px; } }
+@keyframes snow-fall-big { to { background-position: 0 320px, 0 320px, 0 320px; } }
+@keyframes snow-sway { 0%, 100% { translate: -14px 0; } 50% { translate: 14px 0; } }
 
 .lights {
   position: fixed;
@@ -1532,3 +1535,39 @@ body.tv[data-phase="scoreboard"]::after { opacity: 1; }
   .rule-icon, .timer-bar, .timer.urgent, .option.correct, .duel-card.winner, .scores li { animation: none !important; }
   .snow { display: none; }
 }
+
+/* ---------- Scoreboard teaser: one small peek at the secret standings ---------- */
+
+.teaser { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; text-align: center; }
+.teaser .kicker { align-self: center; }
+.teaser-title { font-family: var(--display); font-weight: 400; font-size: clamp(26px, 3.2vw, 56px); text-wrap: balance; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 28px var(--glow); }
+.teaser-list {
+  list-style: none;
+  margin: 1vh 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.6vh 1.4vw;
+  max-width: 1300px;
+  font-size: clamp(18px, 2vw, 34px);
+}
+.teaser-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 1em 0.35em 0.4em;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--avatar, var(--panel)) 40%, var(--panel)), var(--panel) 75%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--avatar, var(--gold)) 60%, transparent), 0 8px 20px rgba(0, 0, 0, 0.3);
+  animation: pop-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation-delay: calc(0.4s + var(--i, 0) * 0.18s);
+}
+.teaser-item.big { font-size: 1.5em; padding-right: 1.2em; }
+.teaser-place { font-family: var(--display); color: var(--gold); padding-left: 0.4em; }
+.teaser-name { font-family: var(--display); font-weight: 400; }
+.teaser-score { font-family: var(--display); color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.avatar-mystery { --avatar: #44584e; color: #fff; font-family: var(--display); }
+.teaser-top-names .teaser-score { color: var(--muted); }
+.teaser-one-place .teaser-item { animation: pop-in 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) 0.5s both, winner-glow 2s ease-in-out 1.5s infinite; }
+.teaser-first-digit .teaser-score { min-width: 3.5em; text-align: left; }

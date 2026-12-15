@@ -1325,10 +1325,56 @@ $('fi-next').addEventListener('click', () => socket.emit('host:next'));
 
 // ---------- Scoreboard ----------
 
+// One small peek at the secret standings. The server picks which.
+const TEASERS = {
+  'one-place': (t) => [`Et lille kig`, t.players.length > 1 ? `De deler ${t.place}. pladsen lige nu` : `Lige nu på ${t.place}. pladsen…`],
+  'top-names': (t) => ['Toppen', `${t.players.length <= 3 ? 'De tre' : `De ${t.players.length}`} i toppen… men i hvilken rækkefølge?`],
+  'scores-only': () => ['Alle point', 'Her er pointene. Men hvis er hvilke?'],
+  'two-outsiders': () => ['Glem ikke dem her', 'To spillere uden for top 3'],
+  'first-digit': () => ['Første ciffer', 'Alle er med, men kun med det første ciffer'],
+};
+let teaserKey = '';
+
+function teaserItem(player, place, scoreText, extra = '') {
+  const li = el('li', `teaser-item ${extra}`.trim());
+  if (player) li.style.setProperty('--avatar', Avatars.hex(player.color));
+  if (place) li.append(el('span', 'teaser-place', `${place}.`));
+  li.append(player ? Avatars.badge(player, 'avatar-md') : el('span', 'avatar avatar-md avatar-mystery', '?'));
+  if (player) li.append(el('b', 'teaser-name', player.name));
+  li.append(el('span', 'teaser-score', scoreText));
+  return li;
+}
+
+function renderTeaser(t) {
+  $('sb-teaser').hidden = !t;
+  if (!t) { teaserKey = ''; return; }
+  const key = JSON.stringify(t);
+  if (teaserKey === key) return; // don't restart the animation on every update
+  teaserKey = key;
+  const [kicker, title] = TEASERS[t.kind](t);
+  $('sb-teaser-kicker').textContent = kicker;
+  $('sb-teaser-title').textContent = title;
+  $('sb-teaser').className = `teaser teaser-${t.kind}`;
+  let items = [];
+  if (t.kind === 'one-place' || t.kind === 'two-outsiders') {
+    items = t.players.map((p) => teaserItem(p, p.place, `${p.score} point`, 'big'));
+  } else if (t.kind === 'top-names') {
+    items = t.players.map((p) => teaserItem(p, '', '??? point', 'big'));
+  } else if (t.kind === 'scores-only') {
+    items = t.scores.map((score) => teaserItem(null, '', `${score}`));
+  } else {
+    items = t.players.map((p) => teaserItem(p, '', `${p.digit}${'•'.repeat(Math.max(0, p.digits - 1))}`));
+  }
+  items.forEach((li, i) => li.style.setProperty('--i', i));
+  $('sb-teaser-list').replaceChildren(...items);
+  FX.replay($('sb-teaser'), 'screen-in');
+}
+
 function renderScoreboard(state) {
   const show = Boolean(state.settings?.showStandings);
   $('sb-title').textContent = show ? 'Stillingen' : 'Runden er slut!';
-  $('sb-secret').hidden = show;
+  renderTeaser(show ? null : state.teaser);
+  $('sb-secret').hidden = show || Boolean(state.teaser);
   $('scores').hidden = !show;
   if (!show) {
     $('scores').replaceChildren(); // nothing left in the page to peek at
