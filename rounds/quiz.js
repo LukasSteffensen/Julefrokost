@@ -10,6 +10,8 @@ const { perRound, nice } = require('./scoring');
 // Each question is worth an equal share of the game's budget (see scoring.js):
 // half for a correct answer, half extra for speed, shrinking to 0 as the timer runs out.
 const SPEED_SHARE = 0.5;
+// A quiz is quick, so it only stops for a peek at the standings halfway when it is long.
+const MIDWAY_MIN_QUESTIONS = 12;
 
 function loadQuestions() {
   const raw = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
@@ -26,7 +28,7 @@ function loadQuestions() {
   );
 }
 
-function createQuiz(game, sendState) {
+function createQuiz(game, sendState, showcase = (resume) => resume()) {
   let questions = [];
   let index = -1;
   let answers = new Map(); // playerId -> { choice, ms }
@@ -42,7 +44,7 @@ function createQuiz(game, sendState) {
   function start() {
     questions = loadQuestions();
     if (questions.length === 0) throw new Error('Ingen gyldige spørgsmål fundet i questions.json');
-    const perQuestion = perRound(questions.length);
+    const perQuestion = perRound('quiz', questions.length);
     speedPoints = nice(perQuestion * SPEED_SHARE);
     basePoints = perQuestion - speedPoints;
     index = -1;
@@ -95,7 +97,14 @@ function createQuiz(game, sendState) {
   function next() {
     if (game.phase === 'quiz-intro') nextQuestion();
     else if (game.phase === 'question') reveal();
-    else if (game.phase === 'reveal') nextQuestion();
+    else if (game.phase === 'reveal') {
+      if (isMidway()) showcase(nextQuestion, `Halvvejs · ${index + 1} af ${questions.length} spørgsmål`);
+      else nextQuestion();
+    }
+  }
+
+  function isMidway() {
+    return questions.length >= MIDWAY_MIN_QUESTIONS && index === Math.ceil(questions.length / 2) - 1;
   }
 
   function stop() {
@@ -121,6 +130,7 @@ function createQuiz(game, sendState) {
       durationMs: QUESTION_TIME_MS,
       remainingMs: Math.max(0, QUESTION_TIME_MS - (Date.now() - startedAt)),
       answeredIds: [...answers.keys()],
+      showcaseNext: isMidway(), // the next press shows a peek at the standings
     };
     if (game.phase === 'reveal') {
       state.answer = q.answer;

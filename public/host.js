@@ -118,7 +118,8 @@ socket.on('state', (state) => {
   $('guess-view').hidden = !inGuess;
   const inFriends = state.phase.startsWith('friends-');
   $('friends-view').hidden = !inFriends;
-  $('scoreboard-view').hidden = state.phase !== 'scoreboard';
+  const inStandings = state.phase === 'scoreboard' || state.phase === 'showcase';
+  $('scoreboard-view').hidden = !inStandings;
 
   if (state.phase === 'lobby') renderLobby(state);
   else if (inIntro) renderRoundIntro(state);
@@ -129,7 +130,7 @@ socket.on('state', (state) => {
   else if (inChallenge) renderChallenge(state);
   else if (inToplist) renderToplist(state);
   else if (inFriends) renderFriends(state);
-  else if (state.phase === 'scoreboard') renderScoreboard(state);
+  else if (inStandings) renderScoreboard(state);
   if (!inFriends) stopArena();
   if (!inFinale) { finaleKey = ''; $('fi-rest').dataset.key = ''; stopConfetti(); }
   if (!inIntro) introKey = '';
@@ -141,6 +142,11 @@ socket.on('state', (state) => {
 // The button that ends a round: the standings only show if the game master chose so.
 function endLabel(state) {
   return state.settings?.showStandings ? 'Vis stillingen' : 'Afslut runden';
+}
+
+// The button before a showcase: a peek at the standings in the middle of a long game.
+function showcaseLabel(state) {
+  return state.settings?.showStandings ? 'Vis stillingen' : 'Kig på stillingen 👀';
 }
 
 // ---------- Lobby ----------
@@ -260,7 +266,7 @@ function renderQuiz(state) {
   $('q-status').textContent = revealed
     ? `${q.counts[q.answer]} svarede rigtigt`
     : `${q.answeredIds.length} af ${connected} har svaret`;
-  $('next').textContent = !revealed ? 'Afslør nu' : isLast ? endLabel(state) : 'Næste spørgsmål';
+  $('next').textContent = !revealed ? 'Afslør nu' : isLast ? endLabel(state) : q.showcaseNext ? showcaseLabel(state) : 'Næste spørgsmål';
 
   durationMs = q.durationMs;
   deadline = revealed ? 0 : performance.now() + q.remainingMs;
@@ -384,7 +390,7 @@ function renderGuess(state) {
 
   const connected = state.players.filter((p) => p.connected).length;
   $('gu-status').textContent = r ? '' : `${g.answeredIds.length} af ${connected} har gættet`;
-  $('gu-next').textContent = !r ? 'Afslør nu' : isLast ? endLabel(state) : 'Næste spørgsmål';
+  $('gu-next').textContent = !r ? 'Afslør nu' : isLast ? endLabel(state) : g.showcaseNext ? showcaseLabel(state) : 'Næste spørgsmål';
 
   durationMs = g.durationMs;
   deadline = r ? 0 : performance.now() + g.remainingMs;
@@ -586,7 +592,7 @@ function renderToplist(state) {
   $('tl-next').textContent = intro
     ? t.mode === 'speed' ? 'Start uret' : 'Fortsæt'
     : teamScreen ? 'Start spillet'
-    : t.revealed ? (isLast ? endLabel(state) : 'Næste kategori')
+    : t.revealed ? (isLast ? endLabel(state) : t.showcaseNext ? showcaseLabel(state) : 'Næste kategori')
     : t.mode === 'speed' ? 'Afslør resten' : r ? 'Næste tur' : 'Spring turen over';
 }
 
@@ -1332,7 +1338,7 @@ const TEASERS = {
   'scores-only': () => ['Alle point', 'Her er pointene. Men hvis er hvilke?'],
   'two-outsiders': () => ['Glem ikke dem her', 'To spillere uden for top 3'],
   'gap-to-top': () => ['Afstanden til toppen', 'Hvor langt er der op til førstepladsen?'],
-  'rocket': () => ['Dagens raket 🚀', 'Flest point i det spil, vi lige har spillet'],
+  'rocket': (t) => ['Dagens raket 🚀', t.scope === 'part' ? 'Flest point siden sidste kig på stillingen' : 'Flest point i det spil, vi lige har spillet'],
   'versus': () => ['Hvem er foran hvem?', 'To spillere. Kun én af dem fører…'],
   'bottom': (t) => ['Bundproppen', t.players.length > 1 ? 'De deler sidstepladsen lige nu 🙈' : 'Lige nu på sidstepladsen 🙈'],
 };
@@ -1384,7 +1390,12 @@ function renderTeaser(t) {
 
 function renderScoreboard(state) {
   const show = Boolean(state.settings?.showStandings);
-  $('sb-title').textContent = show ? 'Stillingen' : 'Runden er slut!';
+  const mid = state.phase === 'showcase'; // a peek in the middle of a game, which then carries on
+  $('sb-title').textContent = mid ? (show ? 'Stillingen lige nu' : 'Et kig på stillingen 👀') : show ? 'Stillingen' : 'Runden er slut!';
+  $('sb-where').hidden = !mid;
+  $('sb-where').textContent = mid ? state.showcase?.label ?? '' : '';
+  $('sb-next').hidden = !mid;
+  $('to-lobby').hidden = mid;
   renderTeaser(show ? null : state.teaser);
   $('sb-secret').hidden = show || Boolean(state.teaser);
   $('scores').hidden = !show;
@@ -1411,3 +1422,4 @@ function renderScoreboard(state) {
 }
 
 $('to-lobby').addEventListener('click', () => socket.emit('host:to-lobby'));
+$('sb-next').addEventListener('click', () => socket.emit('host:next'));

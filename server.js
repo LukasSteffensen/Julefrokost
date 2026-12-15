@@ -138,12 +138,16 @@ const game = {
 };
 
 // Each round type lives in its own file under rounds/. To add one, register it here.
-const quiz = createQuiz(game, sendState);
+// A showcase: a peek at the standings in the middle of a long game (see showcase() below).
+let showcaseInfo = null; // { label, resume } while the phase is 'showcase'
+let segmentScores = new Map(); // playerId -> score when the current part of the game began
+
+const quiz = createQuiz(game, sendState, showcase);
 const quotes = createQuotes(game, sendState);
 const challenge = createChallenge(game, sendState);
-const toplist = createToplist(game, sendState);
+const toplist = createToplist(game, sendState, showcase);
 const friends = createBestFriends(game, sendState);
-const guessing = createGuess(game, sendState);
+const guessing = createGuess(game, sendState, showcase);
 const finale = createFinale(game, sendState);
 const rounds = { quiz, quotes, challenge, toplist, friends, guess: guessing, finale };
 // Rounds that can't be started yet. Remove a name to switch it back on (and unhide its lobby button).
@@ -155,6 +159,19 @@ let currentRound = null; // the game being played, so we know which one just end
 let lastPhase = 'lobby';
 let startScores = new Map(); // playerId -> score when the current game began
 const playableGames = () => Object.keys(rounds).filter((n) => n !== 'finale' && !DISABLED_ROUNDS.has(n));
+
+// Long games pause for a showcase: the shared screen shows one teaser (or the
+// full standings, if the game master shows them), and the next press of the
+// host's button calls `resume` to carry on with the game. `label` says where we
+// are, e.g. "Efter kategori 1 af 4".
+function showcase(resume, label = '') {
+  const players = [...game.players.values()];
+  teaser.midGame(players, segmentScores);
+  segmentScores = new Map(players.map((p) => [p.id, p.score]));
+  showcaseInfo = { label, resume };
+  game.phase = 'showcase';
+  sendState();
+}
 
 function publicState() {
   return {
@@ -177,7 +194,8 @@ function publicState() {
     guess: guessing.publicState(),
     finale: finale.publicState(),
     // Only while the standings are secret; the full list needs no teaser.
-    teaser: game.phase === 'scoreboard' && !game.settings.showStandings ? teaser.current() : null,
+    teaser: (game.phase === 'scoreboard' || game.phase === 'showcase') && !game.settings.showStandings ? teaser.current() : null,
+    showcase: game.phase === 'showcase' ? { round: currentRound, label: showcaseInfo?.label ?? '' } : null,
   };
 }
 
@@ -330,6 +348,7 @@ io.on('connection', (socket) => {
     try {
       currentRound = name;
       startScores = new Map([...game.players.values()].map((p) => [p.id, p.score]));
+      segmentScores = startScores;
       rounds[name].start();
     } catch (err) {
       console.error(err.message);
@@ -339,11 +358,18 @@ io.on('connection', (socket) => {
 
   // Each round only reacts while one of its own phases is active.
   onAdmin('host:next', () => {
+    if (game.phase === 'showcase') {
+      const { resume } = showcaseInfo ?? {};
+      showcaseInfo = null;
+      if (resume) resume();
+      return;
+    }
     for (const round of Object.values(rounds)) round.next();
   });
 
   onAdmin('host:to-lobby', () => {
     for (const round of Object.values(rounds)) round.stop();
+    showcaseInfo = null;
     game.phase = 'lobby';
     sendState();
   });

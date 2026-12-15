@@ -16,13 +16,13 @@ const { normalize, editDistance } = require('./text');
 
 const PROMPTS_FILE = path.join(__dirname, '..', 'bestfriends.json');
 const PLAY_TIME_MS = 60_000;
-const { GAME_POINTS, nice } = require('./scoring');
+const { budget, nice } = require('./scoring');
 // Points to both players, every time they share an answer. With more players
 // there are more people to match with, so each match is worth less: a good
 // player ends up with about the same share of the game's budget either way.
 // (Tuned for about 10-12 answers a minute, many of them shared.)
-const MATCH_SHARE = 0.06; // of GAME_POINTS, divided by the number of other players
-const BEST_FRIENDS_BONUS = nice(GAME_POINTS / 6); // to both of the best friends at the end
+const MATCH_SHARE = 0.06; // of the game's budget, divided by the number of other players
+const BEST_FRIENDS_BONUS = nice(budget('friends') / 6); // to both of the best friends at the end
 const MIN_ANSWER_LENGTH = 2; // letters/digits, after punctuation and "en"/"et" are stripped
 const MAX_ANSWER_LENGTH = 40;
 const MAX_ANSWERS = 100; // per player: plenty for two minutes
@@ -87,7 +87,7 @@ function createBestFriends(game, sendState) {
     if (prompts.length === 0) throw new Error('Ingen kategorier fundet i bestfriends.json');
     const connected = [...game.players.values()].filter((p) => p.connected);
     if (connected.length < 2) throw new Error('Der skal være mindst to spillere med');
-    matchPoints = nice((GAME_POINTS * MATCH_SHARE) / (connected.length - 1));
+    matchPoints = nice((budget('friends') * MATCH_SHARE) / (connected.length - 1));
     const fresh = prompts.filter((p) => p !== lastPrompt);
     prompt = (fresh.length ? fresh : prompts)[Math.floor(Math.random() * (fresh.length || prompts.length))];
     lastPrompt = prompt;

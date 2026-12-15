@@ -129,6 +129,11 @@ function endLabel(state) {
   return state.settings?.showStandings ? 'Vis stillingen' : 'Afslut runden';
 }
 
+// The button before a showcase: a peek at the standings in the middle of a long game.
+function showcaseLabel(state) {
+  return state.settings?.showStandings ? 'Vis stillingen' : 'Kig på stillingen 👀';
+}
+
 function describe(state) {
   const p = state.phase;
   const online = state.players.filter((pl) => pl.connected).length;
@@ -145,6 +150,15 @@ function describe(state) {
       detail: state.settings?.showStandings
         ? 'Stillingen vises på skærmen.'
         : 'Tryk "Vis stillingen mellem runderne" længere nede, hvis du vil se den.',
+    };
+  }
+
+  if (p === 'showcase') {
+    return {
+      round: state.showcase?.label || 'Et kig på stillingen',
+      title: state.settings?.showStandings ? 'Stillingen vises på skærmen' : 'Et kig på stillingen 👀',
+      detail: 'Spillet fortsætter, når du trykker.',
+      next: 'Fortsæt spillet',
     };
   }
 
@@ -167,7 +181,7 @@ function describe(state) {
       detail: open
         ? `${g.answeredIds.length} af ${online} har gættet`
         : `Svar: ${g.reveal.answerText}${g.unit ? ` ${g.unit}` : ''}${best ? ` · tættest: ${best.name}` : ''}`,
-      next: open ? 'Afslør nu' : g.index === g.total - 1 ? endLabel(state) : 'Næste spørgsmål',
+      next: open ? 'Afslør nu' : g.index === g.total - 1 ? endLabel(state) : g.showcaseNext ? showcaseLabel(state) : 'Næste spørgsmål',
       remainingMs: open ? g.remainingMs : null,
     };
   }
@@ -195,7 +209,7 @@ function describe(state) {
       round: `Quiz · spørgsmål ${q.index + 1} af ${q.total}`,
       title: q.text,
       detail: open ? `${q.answeredIds.length} af ${online} har svaret` : `Svar: ${q.options[q.answer]}`,
-      next: open ? 'Afslør nu' : q.index === q.total - 1 ? endLabel(state) : 'Næste spørgsmål',
+      next: open ? 'Afslør nu' : q.index === q.total - 1 ? endLabel(state) : q.showcaseNext ? showcaseLabel(state) : 'Næste spørgsmål',
       remainingMs: open ? q.remainingMs : null,
     };
   }
@@ -271,7 +285,7 @@ function describe(state) {
           : `${r.by}: ${r.text} er nr. ${r.rank} (+${r.points})`;
       return { ...base, detail, next: t.turnNumber >= t.turnCount ? 'Vis hele listen' : 'Næste tur' };
     }
-    return { ...base, detail: `${t.found} af ${t.entryCount} fundet`, next: isLast ? endLabel(state) : 'Næste kategori' };
+    return { ...base, detail: `${t.found} af ${t.entryCount} fundet`, next: isLast ? endLabel(state) : t.showcaseNext ? showcaseLabel(state) : 'Næste kategori' };
   }
 
   if (p.startsWith('friends-')) {

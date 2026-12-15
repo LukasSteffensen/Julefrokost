@@ -15,6 +15,7 @@ const { perRound, nice } = require('./scoring');
 const CLOSEST_SHARE = 0.3; // extra for whoever is closest (shared on a tie)
 // and the rest for being close: all of it for an exact guess, shrinking to 0 at 10x too high or too low.
 const MAX_GUESS_LENGTH = 30;
+const MIDWAY_MIN_QUESTIONS = 4; // with this many questions or more, there is a peek at the standings halfway
 
 function loadQuestions() {
   const raw = JSON.parse(fs.readFileSync(GUESSES_FILE, 'utf8'));
@@ -48,7 +49,7 @@ function closeness(guess, answer) {
   return Math.abs(Math.log10(guess / answer));
 }
 
-function createGuess(game, sendState) {
+function createGuess(game, sendState, showcase = (resume) => resume()) {
   let questions = [];
   let index = -1;
   let guesses = new Map(); // playerId -> { text, value }
@@ -66,7 +67,7 @@ function createGuess(game, sendState) {
   function start() {
     questions = loadQuestions();
     if (questions.length === 0) throw new Error('Ingen gyldige spørgsmål fundet i guesses.json');
-    const perQuestion = perRound(questions.length);
+    const perQuestion = perRound('guess', questions.length);
     closestPoints = nice(perQuestion * CLOSEST_SHARE);
     closePoints = perQuestion - closestPoints;
     index = -1;
@@ -158,7 +159,15 @@ function createGuess(game, sendState) {
   function next() {
     if (game.phase === 'guess-intro') nextQuestion();
     else if (game.phase === 'guess') reveal();
-    else if (game.phase === 'guess-reveal') nextQuestion();
+    else if (game.phase === 'guess-reveal') {
+      if (isMidway()) showcase(nextQuestion, `Halvvejs · ${index + 1} af ${questions.length} spørgsmål`);
+      else nextQuestion();
+    }
+  }
+
+  // Right after the question that ends the first half (4 of 7, 5 of 10).
+  function isMidway() {
+    return questions.length >= MIDWAY_MIN_QUESTIONS && index === Math.ceil(questions.length / 2) - 1;
   }
 
   function stop() {
@@ -183,6 +192,7 @@ function createGuess(game, sendState) {
       durationMs: GUESS_TIME_MS,
       remainingMs: Math.max(0, GUESS_TIME_MS - (Date.now() - startedAt)),
       answeredIds: [...guesses.keys()],
+      showcaseNext: isMidway(), // the next press (after the reveal) shows a peek at the standings
       reveal: game.phase === 'guess-reveal' ? revealData : null,
     };
   }

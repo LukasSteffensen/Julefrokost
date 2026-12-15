@@ -58,7 +58,7 @@ function createQuotes(game, sendState) {
   function start() {
     quotes = loadQuotes();
     if (quotes.length === 0) throw new Error('Ingen citater med et [hul] fundet i quotes.json');
-    const perQuote = perRound(quotes.length);
+    const perQuote = perRound('quotes', quotes.length);
     speedPoints = nice(perQuote * SPEED_SHARE);
     basePoints = perQuote - speedPoints;
     index = -1;

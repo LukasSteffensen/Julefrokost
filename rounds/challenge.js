@@ -13,7 +13,7 @@ const WRITE_TIME_MS = 60_000;
 const VOTE_TIME_MS = 20_000;
 const MAX_ANSWER_LENGTH = 40;
 const MIN_PLAYERS = 3; // two answers to duel, plus at least one person left to vote
-const { GAME_POINTS, nice } = require('./scoring');
+const { budget, nice } = require('./scoring');
 
 function shuffle(list) {
   const a = [...list];
@@ -68,7 +68,7 @@ function createChallenge(game, sendState) {
     usedCategories.add(category);
 
     // Everyone but the two authors votes in a duel.
-    pointsPerVote = nice(GAME_POINTS / Math.max(1, players.length - 2));
+    pointsPerVote = nice(budget('challenge') / Math.max(1, players.length - 2));
     answers = new Map();
     duels = [];
     duelIndex = -1;

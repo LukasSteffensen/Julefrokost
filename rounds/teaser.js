@@ -4,6 +4,9 @@
 // Each peek is picked at random from those not shown yet, so every kind is used
 // once before any repeats. After the last game of the night (every game type
 // has been played) nothing is shown: the finale reveals it all.
+// Long games also stop for a peek in the middle (a "showcase", see server.js):
+// after each toplist category and halfway through the guessing game. Those use
+// the same rotation.
 // When the game master shows the full standings, no peek is needed.
 
 const KINDS = [
@@ -12,7 +15,7 @@ const KINDS = [
   'scores-only', // 3. every score, but no names
   'two-outsiders', // 4. two players outside the top 3, with place and score
   'gap-to-top', // 5. everyone, with how far behind first place they are; first place is ???
-  'rocket', // 6. who got the most points in the game that just ended
+  'rocket', // 6. who got the most points in the game (or the part of it) that just ended
   'versus', // 7. two random players: only who of them leads
   'bottom', // 8. only the last place, by name
 ];
@@ -100,6 +103,17 @@ function createTeaser() {
     if (roundName) played.add(roundName);
     current = null;
     if (remainingAfter(played).length === 0) return; // the last game: keep it all for the finale
+    pick(players, startScores, 'game');
+  }
+
+  // A showcase in the middle of a game. `startScores` = scores when this part began.
+  function midGame(players, startScores = new Map()) {
+    current = null;
+    pick(players, startScores, 'part');
+  }
+
+  // scope: 'game' after a whole game, 'part' after part of one (for the rocket's text).
+  function pick(players, startScores, scope) {
     const list = ranked(players.map((p) => ({ ...p, gained: p.score - (startScores.get(p.id) ?? 0) })));
     let options = KINDS.filter((k) => !used.has(k) && possible(k, list));
     if (options.length === 0) {
@@ -109,7 +123,7 @@ function createTeaser() {
     if (options.length === 0) return;
     const kind = pickOne(options);
     used.add(kind);
-    current = build(kind, list);
+    current = { ...build(kind, list), scope };
   }
 
   function reset() {
@@ -118,7 +132,7 @@ function createTeaser() {
     current = null;
   }
 
-  return { gameEnded, reset, current: () => current, played: () => [...played] };
+  return { gameEnded, midGame, reset, current: () => current, played: () => [...played] };
 }
 
 module.exports = { createTeaser };

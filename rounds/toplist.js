@@ -28,9 +28,9 @@ const LISTS_FILE = path.join(__dirname, '..', 'toplists.json');
 const MODES = ['speed', 'teams', 'turns'];
 const TEAMS_ENABLED = false; // set to true to bring the team lists back
 const MAX_GUESS_LENGTH = 60;
-const { perRound, nice } = require('./scoring');
-// Points: every list is worth an equal share of the game's budget (scoring.js),
-// so the game as a whole is worth the same however many lists it has.
+const { budget, nice } = require('./scoring');
+// Points: every list has its own budget (scoring.js), by its mode: a turn list
+// takes much longer to play than a speed list, so it is worth more.
 
 // Speed lists
 const SPEED_TIME_MS = 120_000;
@@ -161,7 +161,7 @@ function makeTeams(players) {
   return groups.map((memberIds, i) => ({ name: names[i] ?? `Hold ${i + 1}`, memberIds }));
 }
 
-function createToplist(game, sendState) {
+function createToplist(game, sendState, showcase = (resume) => resume()) {
   let lists = [];
   let index = -1;
   let teams = null; // made when the first "teams" list starts, then kept for the later ones
@@ -177,7 +177,7 @@ function createToplist(game, sendState) {
   let result = null;
   let startedAt = 0;
   let timer = null;
-  let listPoints = 0; // the budget for each list
+  let listPoints = 0; // the budget for the current list
   let maxPoints = 0; // turn lists: for exactly #1
   let minPoints = 0; // turn lists: for the very bottom
   let speedAverage = 0; // speed lists: what an entry is worth on average
@@ -196,7 +196,6 @@ function createToplist(game, sendState) {
     if (loaded.length === 0) throw new Error('Ingen lister med svar fundet i toplists.json');
     if (connected().length === 0) throw new Error('Ingen spillere er med endnu');
     lists = loaded;
-    listPoints = perRound(lists.length);
     teams = null;
     index = -1;
     nextList();
@@ -216,6 +215,7 @@ function createToplist(game, sendState) {
     turnIndex = -1;
     sides = [];
     if (index < lists.length) {
+      listPoints = nice(budget(current().mode === 'speed' ? 'toplistSpeed' : 'toplistTurns'));
       maxPoints = nice(listPoints / current().guesses);
       minPoints = nice(maxPoints * MIN_SHARE);
     }
@@ -386,7 +386,12 @@ function createToplist(game, sendState) {
     else if (game.phase === 'toplist-speed') reveal();
     else if (game.phase === 'toplist-turn') finishTurn(null, null);
     else if (game.phase === 'toplist-result') nextTurn();
-    else if (game.phase === 'toplist-reveal') nextList();
+    else if (game.phase === 'toplist-reveal') {
+      // A peek at the standings between the categories (not after the last one:
+      // the game's own end does that).
+      if (index < lists.length - 1) showcase(nextList, `Efter kategori ${index + 1} af ${lists.length}`);
+      else nextList();
+    }
   }
 
   function stop() {
@@ -412,6 +417,7 @@ function createToplist(game, sendState) {
       found: claims.size,
       latestRank,
       entryCount: list.entries.length,
+      showcaseNext: index < lists.length - 1, // after the reveal, the next press shows a peek at the standings
       rules: {
         speedSeconds: SPEED_TIME_MS / 1000,
         turnSeconds: TURN_TIME_MS / 1000,

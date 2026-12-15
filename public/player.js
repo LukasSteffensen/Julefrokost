@@ -229,7 +229,7 @@ socket.on('state', (state) => {
   else if (state.phase.startsWith('challenge-')) renderChallenge(state, me);
   else if (state.phase.startsWith('toplist')) renderToplist(state, me);
   else if (state.phase.startsWith('friends-')) renderFriends(state, me);
-  else if (state.phase === 'scoreboard') renderScoreboard(state, me);
+  else if (state.phase === 'scoreboard' || state.phase === 'showcase') renderScoreboard(state, me);
   else show('lobby');
 });
 
@@ -634,9 +634,10 @@ function renderScoreboard(state, me) {
   // Your place stays a secret until the finale, unless the game master shows the standings.
   const visible = Boolean(state.settings?.showStandings);
   const rank = state.players.filter((p) => p.score > me.score).length + 1;
-  $('ps-intro').textContent = visible ? 'Du endte som' : 'Runden er slut';
-  $('ps-rank').textContent = visible ? `Nr. ${rank} af ${state.players.length}` : '🤫';
-  $('ps-score').textContent = visible ? `${me.score} point` : 'Stillingen er hemmelig indtil finalen. Kig op på skærmen!';
+  const mid = state.phase === 'showcase'; // a peek in the middle of a game
+  $('ps-intro').textContent = mid ? (visible ? 'Lige nu er du' : 'Et kig på stillingen') : visible ? 'Du endte som' : 'Runden er slut';
+  $('ps-rank').textContent = visible ? `Nr. ${rank} af ${state.players.length}` : mid ? '👀' : '🤫';
+  $('ps-score').textContent = visible ? `${me.score} point` : mid ? 'Kig op på skærmen! Spillet fortsætter om lidt.' : 'Stillingen er hemmelig indtil finalen. Kig op på skærmen!';
   show('scoreboard');
 }
 
