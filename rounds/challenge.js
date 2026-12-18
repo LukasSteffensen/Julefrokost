@@ -3,6 +3,9 @@
 // paired up into duels, and for each duel every player votes for their favourite.
 // Each vote is worth a share of the game's budget (scoring.js) to whoever wrote the
 // answer: an answer that gets every vote in its duel earns the whole budget.
+// With an odd number of answers, the one left over meets an answer that has already
+// had its duel. That answer is back only as a sparring partner: it can still get
+// votes, but no points, so every answer has exactly one chance to score.
 // Phases: 'challenge-intro' (the rules) -> 'challenge-write' -> ('challenge-vote' -> 'challenge-result') per duel -> 'scoreboard'
 
 const fs = require('fs');
@@ -34,7 +37,7 @@ function createChallenge(game, sendState) {
   let category = '';
   let pointsPerVote = 0;
   let answers = new Map(); // playerId -> text
-  let duels = []; // [[entryA, entryB], ...] where entry = { text, authorIds }
+  let duels = []; // [{ a, b, repeat }, ...] where a/b = { text, authorIds }; repeat = the side that already dueled, or null
   let duelIndex = -1;
   let votes = new Map(); // playerId -> 'a' | 'b'
   let result = null;
@@ -110,12 +113,14 @@ function createChallenge(game, sendState) {
     const entries = shuffle([...byText.values()]);
 
     duels = [];
-    for (let i = 0; i + 1 < entries.length; i += 2) duels.push([entries[i], entries[i + 1]]);
+    for (let i = 0; i + 1 < entries.length; i += 2) duels.push({ a: entries[i], b: entries[i + 1], repeat: null });
     if (entries.length >= 3 && entries.length % 2 === 1) {
-      // Odd one out: it meets a random answer that has already had a duel.
+      // Odd one out: it meets a random answer that has already had a duel. That
+      // answer plays for no points this time (see finishVote), so it can't score twice.
       const last = entries[entries.length - 1];
       const opponent = entries[Math.floor(Math.random() * (entries.length - 1))];
-      duels.push([last, opponent]);
+      // Random sides, so the screen doesn't give away which one is the returning answer by position.
+      duels.push(Math.random() < 0.5 ? { a: last, b: opponent, repeat: 'b' } : { a: opponent, b: last, repeat: 'a' });
     }
     nextDuel();
   }
@@ -138,7 +143,7 @@ function createChallenge(game, sendState) {
   // The players who wrote the two answers sit that duel out.
   function canVote(playerId) {
     const duel = duels[duelIndex];
-    return Boolean(duel) && !duel.some((entry) => entry.authorIds.includes(playerId));
+    return Boolean(duel) && ![duel.a, duel.b].some((entry) => entry.authorIds.includes(playerId));
   }
 
   const eligibleVoters = () => connectedPlayers().filter((p) => canVote(p.id));
@@ -155,11 +160,12 @@ function createChallenge(game, sendState) {
   function finishVote() {
     if (game.phase !== 'challenge-vote') return;
     clearTimeout(timer);
-    const [a, b] = duels[duelIndex];
+    const { a, b, repeat } = duels[duelIndex];
 
     const tally = (entry, side) => {
       const voterIds = [...votes].filter(([, s]) => s === side).map(([id]) => id);
-      const points = voterIds.length * pointsPerVote;
+      // An answer that is back for a second duel gets its votes counted, but no points.
+      const points = side === repeat ? 0 : voterIds.length * pointsPerVote;
       for (const authorId of entry.authorIds) {
         const author = game.players.get(authorId);
         if (!author || !points) continue;
@@ -169,6 +175,7 @@ function createChallenge(game, sendState) {
       return {
         authors: entry.authorIds.map(nameOf).filter(Boolean),
         voters: voterIds.map(nameOf).filter(Boolean),
+        votes: voterIds.length,
         points,
       };
     };
@@ -202,8 +209,9 @@ function createChallenge(game, sendState) {
       answeredIds: [...answers.keys()],
       duelIndex,
       totalDuels: duels.length,
-      a: duel ? duel[0].text : null,
-      b: duel ? duel[1].text : null,
+      a: duel ? duel.a.text : null,
+      b: duel ? duel.b.text : null,
+      repeat: duel ? duel.repeat : null, // the side that already had its duel and plays for no points
       votedIds: [...votes.keys()],
       voterCount: eligibleVoters().length, // a count only, so it doesn't reveal the authors
       result, // null until the result phase

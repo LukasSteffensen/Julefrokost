@@ -518,20 +518,21 @@ function renderChallenge(state) {
 
     if (voting) {
       $('ch-headline').textContent = 'Hvad er din favorit? Stem nu!';
-    } else if (r.a.points === r.b.points) {
+    } else if (r.a.votes === r.b.votes) {
       $('ch-headline').textContent = 'Uafgjort!';
     } else {
-      $('ch-headline').textContent = `${r.a.points > r.b.points ? c.a : c.b} vinder!`;
+      $('ch-headline').textContent = `${r.a.votes > r.b.votes ? c.a : c.b} vinder!`;
     }
 
     // After the vote: reveal who wrote each answer, who voted for it, and dim the loser.
     for (const side of ['a', 'b']) {
       const mine = r?.[side];
       const other = r?.[side === 'a' ? 'b' : 'a'];
-      $(`ch-${side}-label`).textContent = mine ? `af ${mine.authors.join(' & ') || 'en, der er gået'}` : '';
-      $(`ch-${side}-votes`).textContent = mine ? voteLine(mine) : '';
+      const by = mine ? `af ${mine.authors.join(' & ') || 'en, der er gået'}` : '';
+      $(`ch-${side}-label`).textContent = mine && c.repeat === side ? `${by} · ekstra duel uden point` : by;
+      $(`ch-${side}-votes`).textContent = mine ? voteLine(mine, c.repeat === side) : '';
       $(`ch-${side}`).className =
-        'duel-card' + (!r || mine.points === other.points ? '' : mine.points > other.points ? ' winner' : ' loser');
+        'duel-card' + (!r || mine.votes === other.votes ? '' : mine.votes > other.votes ? ' winner' : ' loser');
     }
 
     // Each duel: the cards fly in from the sides; the winner gets confetti.
@@ -539,12 +540,13 @@ function renderChallenge(state) {
     if ($('ch-duel').dataset.key !== duelKey) {
       $('ch-duel').dataset.key = duelKey;
       if (!r) FX.replay($('ch-duel'), 'duel-in');
-      const winner = r && r.a.points !== r.b.points ? $(r.a.points > r.b.points ? 'ch-a' : 'ch-b') : null;
+      const winner = r && r.a.votes !== r.b.votes ? $(r.a.votes > r.b.votes ? 'ch-a' : 'ch-b') : null;
       if (winner) setTimeout(() => FX.burst(winner, { count: 70, spread: 1.4 }), 200);
     }
 
     $('ch-status').textContent = voting
-      ? `${c.votedIds.length} af ${c.voterCount} har stemt · hver stemme giver ${c.pointsPerVote} point`
+      ? `${c.votedIds.length} af ${c.voterCount} har stemt · hver stemme giver ${c.pointsPerVote} point` +
+        (c.repeat ? ` · ekstra duel: “${c[c.repeat]}” er med igen og spiller ikke om point` : '')
       : '';
     $('ch-next').textContent = voting ? 'Luk afstemningen' : isLast ? endLabel(state) : 'Næste duel';
   }
@@ -553,9 +555,10 @@ function renderChallenge(state) {
   deadline = r ? 0 : performance.now() + c.remainingMs;
 }
 
-function voteLine(side) {
+function voteLine(side, noPoints = false) {
   if (side.voters.length === 0) return '0 stemmer';
-  return `+${side.points} · ${side.voters.join(', ')}`;
+  const count = noPoints ? `${side.votes} ${side.votes === 1 ? 'stemme' : 'stemmer'}` : `+${side.points}`;
+  return `${count} · ${side.voters.join(', ')}`;
 }
 
 $('ch-next').addEventListener('click', () => socket.emit('host:next'));

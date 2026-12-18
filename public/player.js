@@ -396,6 +396,7 @@ function renderChallenge(state, me) {
     if (voting && !mine.canVote) {
       title = 'Dit svar er med i denne duel!';
       sub = 'Du kan ikke stemme her. Prøv at se uskyldig ud.';
+      if (c.repeat && c[c.repeat].toLowerCase() === mine.answer?.toLowerCase()) sub = 'Det er en ekstra duel, så dit svar spiller ikke om point denne gang.';
     } else if (voting) {
       title = 'Hvad er din favorit?';
       sub = mine.vote ? 'Din stemme er låst. Venter på de andre…' : '';
@@ -407,7 +408,7 @@ function renderChallenge(state, me) {
       }
     } else {
       const r = c.result;
-      title = r.a.points === r.b.points ? 'Uafgjort!' : `“${r.a.points > r.b.points ? c.a : c.b}” vinder!`;
+      title = r.a.votes === r.b.votes ? 'Uafgjort!' : `“${r.a.votes > r.b.votes ? c.a : c.b}” vinder!`;
       $('pc-points').textContent = mine.gained ? `+${mine.gained}` : '';
       sub = `Dine point: ${me.score}`;
     }

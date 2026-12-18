@@ -250,8 +250,8 @@ function describe(state) {
     const r = c.result;
     return {
       round: `Dyst · duel ${c.duelIndex + 1} af ${c.totalDuels}`,
-      title: r.a.points === r.b.points ? 'Uafgjort!' : `${r.a.points > r.b.points ? c.a : c.b} vinder`,
-      detail: `${c.a}: ${r.a.points} · ${c.b}: ${r.b.points}`,
+      title: r.a.votes === r.b.votes ? 'Uafgjort!' : `${r.a.votes > r.b.votes ? c.a : c.b} vinder`,
+      detail: `${c.a}: ${r.a.points} · ${c.b}: ${r.b.points}` + (c.repeat ? ` (ekstra duel: “${c[c.repeat]}” spiller ikke om point)` : ''),
       next: isLast ? endLabel(state) : 'Næste duel',
     };
   }
