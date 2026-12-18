@@ -506,13 +506,13 @@ function renderChallenge(state) {
   $('ch-duel').hidden = writing;
 
   if (writing) {
-    $('ch-meta').textContent = 'Dyst';
+    $('ch-meta').textContent = c.totalRounds > 1 ? `Dyst · runde ${c.round} af ${c.totalRounds}` : 'Dyst';
     $('ch-headline').textContent = `Kategori: ${c.category}`;
     $('ch-hint').textContent = 'Skriv din favorit på telefonen. Svarene dyster mod hinanden!';
     $('ch-status').textContent = `${c.answeredIds.length} af ${connected} har svaret`;
     $('ch-next').textContent = 'Luk for svar';
   } else {
-    $('ch-meta').textContent = `${c.category} · Duel ${c.duelIndex + 1} af ${c.totalDuels}`;
+    $('ch-meta').textContent = `${c.category} · Duel ${c.duelIndex + 1} af ${c.totalDuels}` + (c.totalRounds > 1 ? ` · runde ${c.round} af ${c.totalRounds}` : '');
     $('ch-a-text').textContent = c.a;
     $('ch-b-text').textContent = c.b;
 
@@ -528,9 +528,9 @@ function renderChallenge(state) {
     for (const side of ['a', 'b']) {
       const mine = r?.[side];
       const other = r?.[side === 'a' ? 'b' : 'a'];
-      const by = mine ? `af ${mine.authors.join(' & ') || 'en, der er gået'}` : '';
+      const by = !mine ? '' : c.house === side ? 'Husets bud 🏠' : `af ${mine.authors.join(' & ') || 'en, der er gået'}`;
       $(`ch-${side}-label`).textContent = mine && c.repeat === side ? `${by} · ekstra duel uden point` : by;
-      $(`ch-${side}-votes`).textContent = mine ? voteLine(mine, c.repeat === side) : '';
+      $(`ch-${side}-votes`).textContent = mine ? voteLine(mine, c.repeat === side || c.house === side) : '';
       $(`ch-${side}`).className =
         'duel-card' + (!r || mine.votes === other.votes ? '' : mine.votes > other.votes ? ' winner' : ' loser');
     }
@@ -546,9 +546,11 @@ function renderChallenge(state) {
 
     $('ch-status').textContent = voting
       ? `${c.votedIds.length} af ${c.voterCount} har stemt · hver stemme giver ${c.pointsPerVote} point` +
-        (c.repeat ? ` · ekstra duel: “${c[c.repeat]}” er med igen og spiller ikke om point` : '')
+        (c.repeat ? ` · ekstra duel: “${c[c.repeat]}” er med igen og spiller ikke om point` : '') +
+        (c.extra ? ' · ekstra duel: det ene svar er husets bud' : '')
       : '';
-    $('ch-next').textContent = voting ? 'Luk afstemningen' : isLast ? endLabel(state) : 'Næste duel';
+    const lastRound = c.round === c.totalRounds;
+    $('ch-next').textContent = voting ? 'Luk afstemningen' : !isLast ? 'Næste duel' : lastRound ? endLabel(state) : showcaseLabel(state);
   }
 
   durationMs = c.durationMs || 1;
@@ -1209,12 +1211,12 @@ function renderRoundIntro(state) {
     ];
   } else {
     const c = state.challenge;
-    kicker = 'Dyst · alle mod alle';
+    kicker = c.totalRounds > 1 ? `Dyst · runde ${c.round} af ${c.totalRounds}` : 'Dyst · alle mod alle';
     title = `Kategori: ${c.category}`;
     sub = 'Hvem har den bedste smag?';
     steps = [
       ['✍️', 'Skriv din favorit', `Du har ${c.rules.writeSeconds} sekunder til at skrive dit bedste bud i kategorien på telefonen.`],
-      ['⚔️', 'Svarene dyster to og to', 'Ingen kan se, hvem der har skrevet hvad, før dysten er afgjort.'],
+      ['⚔️', 'Svarene dyster to og to', 'Ingen kan se, hvem der har skrevet hvad, før dysten er afgjort. Går det ikke op, møder det sidste svar et af husets bud.'],
       ['🗳️', 'Stem på din favorit', `${c.rules.voteSeconds} sekunder pr. duel. Du stemmer ikke, når dit eget svar er med.`],
       ['⭐', `${c.pointsPerVote} point pr. stemme`, 'Hver stemme på dit svar giver point til dig.'],
     ];

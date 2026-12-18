@@ -388,7 +388,7 @@ function renderChallenge(state, me) {
   let title = '';
   let sub = '';
   if (writing) {
-    $('pc-meta').textContent = 'Dyst';
+    $('pc-meta').textContent = c.totalRounds > 1 ? `Dyst · runde ${c.round} af ${c.totalRounds}` : 'Dyst';
     title = `Kategori: ${c.category}`;
     sub = mine.answer === null ? 'Skriv din favorit.' : `Låst: “${mine.answer}”. Venter på de andre…`;
   } else {
@@ -585,7 +585,9 @@ function renderIntro(state) {
   } else if (state.phase === 'guess-intro') {
     renderInfo('Næste runde', 'Gætteleg! 🔢', '', `${state.guess.total} spørgsmål, hvor svaret er et tal. Du skriver dit gæt her.`);
   } else {
-    renderInfo('Næste runde', 'Dyst! ⚔️', '', `Kategori: ${state.challenge.category}. Tænk over din favorit, mens reglerne bliver læst op.`);
+    const c = state.challenge;
+    const title = c.totalRounds > 1 ? `Dyst! ⚔️ Runde ${c.round} af ${c.totalRounds}` : 'Dyst! ⚔️';
+    renderInfo('Næste runde', title, '', `Kategori: ${c.category}. Tænk over din favorit, mens reglerne bliver læst op.`);
   }
 }
 

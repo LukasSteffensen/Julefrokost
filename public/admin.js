@@ -186,7 +186,9 @@ function describe(state) {
     };
   }
   if (p === 'challenge-intro') {
-    return { round: 'Dyst', title: `Kategori: ${state.challenge.category}`, detail: 'Reglerne vises på skærmen.', next: 'Åbn for svar' };
+    const c = state.challenge;
+    const round = c.totalRounds > 1 ? `Dyst · runde ${c.round} af ${c.totalRounds}` : 'Dyst';
+    return { round, title: `Kategori: ${c.category}`, detail: 'Reglerne vises på skærmen.', next: 'Åbn for svar' };
   }
   if (p === 'finale') {
     const f = state.finale;
@@ -229,9 +231,11 @@ function describe(state) {
   if (p.startsWith('challenge-')) {
     const c = state.challenge;
     const isLast = c.duelIndex === c.totalDuels - 1;
+    const lastRound = c.round === c.totalRounds;
+    const inRound = c.totalRounds > 1 ? ` · runde ${c.round} af ${c.totalRounds}` : '';
     if (p === 'challenge-write') {
       return {
-        round: 'Dyst',
+        round: `Dyst${inRound}`,
         title: `Kategori: ${c.category}`,
         detail: `${c.answeredIds.length} af ${online} har svaret`,
         next: 'Luk for svar',
@@ -240,8 +244,8 @@ function describe(state) {
     }
     if (p === 'challenge-vote') {
       return {
-        round: `Dyst · duel ${c.duelIndex + 1} af ${c.totalDuels}`,
-        title: `${c.a} mod ${c.b}`,
+        round: `Dyst${inRound} · duel ${c.duelIndex + 1} af ${c.totalDuels}`,
+        title: `${c.a} mod ${c.b}` + (c.extra ? ' (det ene er husets bud)' : ''),
         detail: `${c.votedIds.length} af ${c.voterCount} har stemt`,
         next: 'Luk afstemningen',
         remainingMs: c.remainingMs,
@@ -249,10 +253,11 @@ function describe(state) {
     }
     const r = c.result;
     return {
-      round: `Dyst · duel ${c.duelIndex + 1} af ${c.totalDuels}`,
+      round: `Dyst${inRound} · duel ${c.duelIndex + 1} af ${c.totalDuels}`,
       title: r.a.votes === r.b.votes ? 'Uafgjort!' : `${r.a.votes > r.b.votes ? c.a : c.b} vinder`,
-      detail: `${c.a}: ${r.a.points} · ${c.b}: ${r.b.points}` + (c.repeat ? ` (ekstra duel: “${c[c.repeat]}” spiller ikke om point)` : ''),
-      next: isLast ? endLabel(state) : 'Næste duel',
+      detail: `${c.a}: ${r.a.points} · ${c.b}: ${r.b.points}` + (c.repeat ? ` (ekstra duel: “${c[c.repeat]}” spiller ikke om point)` : '') +
+        (c.house ? ` (“${c[c.house]}” er husets bud)` : ''),
+      next: !isLast ? 'Næste duel' : lastRound ? endLabel(state) : showcaseLabel(state),
     };
   }
 

@@ -1,10 +1,42 @@
-[
-  "Drinks",
-  "Julemad",
-  "Julesange",
-  "Ting at lave en søndag",
-  "Feriemål",
-  "Natmad",
-  "Undskyldninger for at komme for sent",
-  "Film at se i december"
-]
+{
+  "_info": "Dyst. 'rounds' is the order of the rounds: a category name, or 'tilfældig' for a random category that isn't used in another round. 'house' is the house's own answers: when an odd number of answers come in, the one left over duels a random house answer.",
+  "rounds": ["tilfældig", "Drinks", "Videospil"],
+  "categories": [
+    {
+      "category": "Drinks",
+      "house": ["Gin og tonic", "Mojito", "Espresso Martini", "Aperol Spritz", "Rom og cola", "Hvid russer", "Gløgg", "Dark 'n' Stormy", "Margarita", "Pina colada", "Snaps", "Irish coffee"]
+    },
+    {
+      "category": "Videospil",
+      "house": ["Minecraft", "Mario Kart", "Tetris", "FIFA", "The Legend of Zelda", "Counter-Strike", "Grand Theft Auto", "The Sims", "Fortnite", "Pokémon", "Super Mario Bros.", "World of Warcraft"]
+    },
+    {
+      "category": "Julemad",
+      "house": ["Flæskesteg", "Risalamande", "Brunede kartofler", "Rødkål", "Andesteg", "Æbleskiver", "Sylte", "Leverpostej", "Medisterpølse", "Sild", "Klejner", "Brunkager"]
+    },
+    {
+      "category": "Julesange",
+      "house": ["Last Christmas", "All I Want for Christmas Is You", "Jul det' cool", "Nu' det jul igen", "Søren Banjomus' Juledrøm", "Feliz Navidad", "Driving Home for Christmas", "Glade jul", "Højt fra træets grønne top", "Simons jul", "Jingle Bell Rock", "Fairytale of New York"]
+    },
+    {
+      "category": "Ting at lave en søndag",
+      "house": ["Sove længe", "Gå en tur i skoven", "Brunch", "Se en hel serie", "Bage kage", "Lave ingenting", "Ringe til mormor", "Tage i svømmehallen", "Spille brætspil", "Gøre rent", "Gå på loppemarked", "Tage en lur"]
+    },
+    {
+      "category": "Feriemål",
+      "house": ["Paris", "Rom", "Skagen", "New York", "Bornholm", "Barcelona", "Tokyo", "Thailand", "Island", "Gardasøen", "Lalandia", "Mallorca"]
+    },
+    {
+      "category": "Natmad",
+      "house": ["Pizza", "Pølser med brød", "Kebab", "Toast", "Pomfritter", "Rester af julemaden", "Burger", "Shawarma", "Cornflakes", "Ristet brød med ost", "Æg og bacon", "Nudler"]
+    },
+    {
+      "category": "Undskyldninger for at komme for sent",
+      "house": ["Toget var forsinket", "Jeg kunne ikke finde mine nøgler", "Der var kø på motorvejen", "Mit vækkeur ringede ikke", "Katten var syg", "Jeg tog den forkerte bus", "Min telefon døde", "Jeg skulle lige hente noget", "Der var glat på vejen", "Jeg troede, det var i morgen", "Cyklen punkterede", "Jeg kunne ikke finde en parkeringsplads"]
+    },
+    {
+      "category": "Film at se i december",
+      "house": ["Alene hjemme", "Love Actually", "Die Hard", "Grinchen", "Elf", "Nøddebo Præstegård", "Arthur Christmas", "The Holiday", "Et juleeventyr", "Polar Express", "Nightmare Before Christmas", "Klaus"]
+    }
+  ]
+}
