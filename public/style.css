@@ -782,6 +782,7 @@ body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
   place-items: start center;
   padding-top: 0.15em;
   transform-origin: bottom;
+  flex: none; /* keep the block heights fixed (1st tallest), however big the person on top is */
   animation: podium-rise 0.9s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
 .place-1 .podium-block { --block: var(--gold); height: 46%; animation-delay: 0.3s; }
@@ -795,14 +796,15 @@ body.is-admin .unlock, body.is-admin .not-admin-hint { display: none; }
   align-items: center;
   gap: 0.2em;
   padding-bottom: 1.5vh;
-  font-size: clamp(16px, 2vw, 34px);
+  /* Sized by the screen's height too, so the person always fits above their block. */
+  font-size: clamp(14px, min(2vw, 2.6vh), 34px);
   visibility: hidden;
 }
 .podium-spot.shown .podium-person { visibility: visible; animation: podium-pop 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 .podium-medal { font-size: 2.2em; line-height: 1; }
 .podium-name { font-size: 1.5em; line-height: 1.1; overflow-wrap: anywhere; }
 .podium-score { color: var(--muted); font-weight: 700; }
-.place-1 .podium-person { font-size: clamp(20px, 2.8vw, 48px); }
+.place-1 .podium-person { font-size: clamp(16px, min(2.8vw, 3.4vh), 48px); }
 .place-1.shown .podium-person { animation: podium-pop 1s cubic-bezier(0.2, 1.5, 0.4, 1) both, winner-glow 2s ease-in-out 1s infinite; }
 .place-1 .podium-medal { animation: crown-bob 2s ease-in-out infinite; }
 .place-1 .podium-name { color: var(--gold); }

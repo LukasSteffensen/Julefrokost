@@ -388,7 +388,7 @@ function renderChallenge(state, me) {
   let title = '';
   let sub = '';
   if (writing) {
-    $('pc-meta').textContent = 'Dyst';
+    $('pc-meta').textContent = c.totalRounds > 1 ? `Dyst · runde ${c.round} af ${c.totalRounds}` : 'Dyst';
     title = `Kategori: ${c.category}`;
     sub = mine.answer === null ? 'Skriv din favorit.' : `Låst: “${mine.answer}”. Venter på de andre…`;
   } else {
@@ -396,6 +396,7 @@ function renderChallenge(state, me) {
     if (voting && !mine.canVote) {
       title = 'Dit svar er med i denne duel!';
       sub = 'Du kan ikke stemme her. Prøv at se uskyldig ud.';
+      if (c.repeat && c[c.repeat].toLowerCase() === mine.answer?.toLowerCase()) sub = 'Det er en ekstra duel, så dit svar spiller ikke om point denne gang.';
     } else if (voting) {
       title = 'Hvad er din favorit?';
       sub = mine.vote ? 'Din stemme er låst. Venter på de andre…' : '';
@@ -407,7 +408,7 @@ function renderChallenge(state, me) {
       }
     } else {
       const r = c.result;
-      title = r.a.points === r.b.points ? 'Uafgjort!' : `“${r.a.points > r.b.points ? c.a : c.b}” vinder!`;
+      title = r.a.votes === r.b.votes ? 'Uafgjort!' : `“${r.a.votes > r.b.votes ? c.a : c.b}” vinder!`;
       $('pc-points').textContent = mine.gained ? `+${mine.gained}` : '';
       sub = `Dine point: ${me.score}`;
     }
@@ -584,7 +585,9 @@ function renderIntro(state) {
   } else if (state.phase === 'guess-intro') {
     renderInfo('Næste runde', 'Gætteleg! 🔢', '', `${state.guess.total} spørgsmål, hvor svaret er et tal. Du skriver dit gæt her.`);
   } else {
-    renderInfo('Næste runde', 'Dyst! ⚔️', '', `Kategori: ${state.challenge.category}. Tænk over din favorit, mens reglerne bliver læst op.`);
+    const c = state.challenge;
+    const title = c.totalRounds > 1 ? `Dyst! ⚔️ Runde ${c.round} af ${c.totalRounds}` : 'Dyst! ⚔️';
+    renderInfo('Næste runde', title, '', `Kategori: ${c.category}. Tænk over din favorit, mens reglerne bliver læst op.`);
   }
 }
 

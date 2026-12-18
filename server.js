@@ -144,7 +144,7 @@ let segmentScores = new Map(); // playerId -> score when the current part of the
 
 const quiz = createQuiz(game, sendState, showcase);
 const quotes = createQuotes(game, sendState);
-const challenge = createChallenge(game, sendState);
+const challenge = createChallenge(game, sendState, showcase);
 const toplist = createToplist(game, sendState, showcase);
 const friends = createBestFriends(game, sendState);
 const guessing = createGuess(game, sendState, showcase);
