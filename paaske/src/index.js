@@ -78,6 +78,7 @@ const actions = {
     i.svar === null
       ? s.removeVote(id(i.id), me.id)
       : s.vote(id(i.id), me.id, oneOf(i.svar, ['ja', 'maaske', 'nej'])),
+  stemResten: (s, i, me) => s.voteOnRest(me.id, oneOf(i.svar, ['ja', 'maaske', 'nej'])),
   tilfoejDato: async (s, i, me) => mustChange(await s.addDate(day(i.dag), time(i.tid), me.id), 'Den dato og tid er allerede på listen.'),
   fjernDato: async (s, i, me) => mustChange(await s.removeDate(id(i.id), me.id, me.is_admin), 'Du kan kun fjerne dit eget forslag, og kun hvis ingen andre har stemt på det.'),
 

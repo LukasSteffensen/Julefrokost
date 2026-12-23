@@ -98,6 +98,9 @@ export function createService(db) {
          ON CONFLICT (option_id, user_id) DO UPDATE SET answer = excluded.answer`,
         optionId, userId, answer,
       ),
+    // The same answer for every date this person hasn't answered yet.
+    voteOnRest: (userId, answer) =>
+      run('INSERT INTO date_votes (option_id, user_id, answer) SELECT id, ?1, ?2 FROM date_options WHERE true ON CONFLICT DO NOTHING', userId, answer),
     removeVote: (optionId, userId) =>
       run('DELETE FROM date_votes WHERE option_id = ? AND user_id = ?', optionId, userId),
     lockDate: (optionId) =>

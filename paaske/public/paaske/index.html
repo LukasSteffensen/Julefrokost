@@ -11,8 +11,47 @@
   <link rel="stylesheet" href="/paaske/style.css">
 </head>
 <body>
+  <!-- Drawings used around the page, by the script too -->
+  <svg class="drawings" aria-hidden="true">
+    <symbol id="chick" viewBox="0 0 100 100">
+      <path d="M40 88v9m-6 0h12M60 88v9m-6 0h12" stroke="#e8792b" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M44 14Q42 4 48 2 48 8 51 11 53 4 59 5 55 9 56 15Z" fill="#f5b81f"/>
+      <ellipse cx="50" cy="62" rx="35" ry="30" fill="#ffcf33"/><circle cx="50" cy="37" r="26" fill="#ffd84f"/>
+      <path d="M17 54Q4 62 12 76 24 78 28 64ZM83 54Q96 62 88 76 76 78 72 64Z" fill="#f5b81f"/>
+      <circle cx="40" cy="35" r="4" fill="#0b3140"/><circle cx="60" cy="35" r="4" fill="#0b3140"/>
+      <circle cx="33" cy="44" r="4.5" fill="#ff9f7a"/><circle cx="67" cy="44" r="4.5" fill="#ff9f7a"/>
+      <path d="M42 43L50 39 58 43 50 51Z" fill="#e8792b"/>
+    </symbol>
+    <symbol id="chick-shell" viewBox="0 0 100 100">
+      <use href="#chick" y="-4"/>
+      <path d="M10 62L20 53 31 63 41 53 50 63 60 53 70 63 80 53 90 62C89 87 71 99 50 99S11 87 10 62Z" fill="#fff8ea"/>
+      <path d="M13 76L24 84 35 76 46 84 57 76 68 84 79 76 87 82 83 88 79 85 68 93 57 85 46 93 35 85 24 92Z" fill="#ff7a59"/>
+    </symbol>
+    <symbol id="chick-diver" viewBox="0 0 100 100">
+      <use href="#chick"/>
+      <path d="M78 46Q94 44 92 24V6" stroke="#ff7a59" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <rect x="25" y="23" width="50" height="23" rx="11" fill="#bfeaf0" fill-opacity=".55" stroke="#ff7a59" stroke-width="5"/>
+    </symbol>
+    <symbol id="egg-stripes" viewBox="0 0 60 78"><path d="M30 1C47 1 59 28 59 46S46 77 30 77 1 64 1 46 13 1 30 1Z" fill="#ff7a59"/><path d="M4 32L15 24 26 32 37 24 48 32 56 26 58 36 48 43 37 35 26 43 15 35 2 43Z" fill="#fff8ea"/><path d="M3 55H57L52 65H8Z" fill="#ffcf33"/></symbol>
+    <symbol id="egg-dots" viewBox="0 0 60 78"><path d="M30 1C47 1 59 28 59 46S46 77 30 77 1 64 1 46 13 1 30 1Z" fill="#b49be8"/><g fill="#fff8ea"><circle cx="30" cy="16" r="5"/><circle cx="17" cy="33" r="5"/><circle cx="43" cy="33" r="5"/><circle cx="30" cy="48" r="5"/><circle cx="13" cy="56" r="5"/><circle cx="47" cy="56" r="5"/><circle cx="30" cy="67" r="5"/></g></symbol>
+    <symbol id="egg-band" viewBox="0 0 60 78"><path d="M30 1C47 1 59 28 59 46S46 77 30 77 1 64 1 46 13 1 30 1Z" fill="#ffcf33"/><path d="M4 32Q17 22 30 32T56 32L59 48Q45 58 30 48T1 48Z" fill="#2fb5ad"/></symbol>
+    <symbol id="lily" viewBox="0 0 70 130">
+      <path d="M35 40Q38 90 34 130M34 128Q14 100 16 72 32 92 34 128M35 128Q56 104 57 80 40 96 35 128" stroke="#3f9a62" stroke-width="4" fill="#3f9a62"/>
+      <g fill="#ffdf6b"><ellipse cx="35" cy="15" rx="9" ry="15"/><ellipse cx="35" cy="15" rx="9" ry="15" transform="rotate(60 35 33)"/><ellipse cx="35" cy="15" rx="9" ry="15" transform="rotate(120 35 33)"/><ellipse cx="35" cy="15" rx="9" ry="15" transform="rotate(180 35 33)"/><ellipse cx="35" cy="15" rx="9" ry="15" transform="rotate(240 35 33)"/><ellipse cx="35" cy="15" rx="9" ry="15" transform="rotate(300 35 33)"/></g>
+      <circle cx="35" cy="33" r="11" fill="#f08a24"/><circle cx="35" cy="33" r="5.5" fill="#c9621a"/>
+    </symbol>
+    <!-- A birch branch hung with painted eggs, as in a Danish window at Easter -->
+    <symbol id="branch" viewBox="0 0 260 190">
+      <path d="M0 14Q80 34 150 22T256 46M70 27Q100 46 118 74M160 22Q186 8 214 10" stroke="#7a4a2b" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <g fill="#6dbb62"><ellipse cx="96" cy="16" rx="12" ry="6" transform="rotate(-28 96 16)"/><ellipse cx="124" cy="82" rx="12" ry="6" transform="rotate(50 124 82)"/><ellipse cx="136" cy="38" rx="12" ry="6" transform="rotate(35 136 38)"/><ellipse cx="222" cy="8" rx="12" ry="6" transform="rotate(-10 222 8)"/><ellipse cx="206" cy="24" rx="12" ry="6" transform="rotate(-30 206 24)"/><ellipse cx="38" cy="12" rx="12" ry="6" transform="rotate(-25 38 12)"/></g>
+      <path d="M42 24V70M176 24V84M240 40V72" stroke="#fff8ea" stroke-width="2"/>
+      <use href="#egg-stripes" x="22" y="68" width="40" height="52"/><use href="#egg-dots" x="156" y="82" width="40" height="52"/><use href="#egg-band" x="224" y="70" width="32" height="42"/>
+    </symbol>
+  </svg>
   <header class="hero">
     <div class="sun" aria-hidden="true"></div>
+    <svg class="branch left" aria-hidden="true"><use href="#branch"/></svg>
+    <svg class="branch right" aria-hidden="true"><use href="#branch"/></svg>
     <div id="account" class="account"></div>
     <div class="hero-text">
       <h1>Påske&shy;frokost</h1>
@@ -39,7 +78,9 @@
         </g>
       </svg>
     </div>
-    <div class="waves" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="waves" aria-hidden="true"><i></i><i></i>
+      <svg class="swimmer one"><use href="#chick-shell"/></svg><svg class="swimmer two"><use href="#chick-shell"/></svg><svg class="swimmer three"><use href="#chick-shell"/></svg>
+      <i></i></div>
   </header>
 
   <main id="main"></main>

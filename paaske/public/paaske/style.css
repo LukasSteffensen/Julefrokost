@@ -138,6 +138,15 @@ button.remove { flex: none; width: 44px; padding: 0; background: none; font-size
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 74'%3E%3Cpath d='M0 20C40 20 80 2 120 2s80 18 120 18V74H0Z' fill='%23147a80'/%3E%3C/svg%3E") 0 0 / 240px 74px repeat-x;
   animation: drift 9s linear infinite;
 }
+.drawings { position: absolute; width: 0; height: 0; }
+.branch { position: absolute; top: 0; left: 0; width: clamp(150px, 21vw, 300px); aspect-ratio: 260 / 190; transform-origin: 0 0; animation: breeze 6s ease-in-out infinite; }
+.branch.right { left: auto; right: 0; scale: -1 1; top: 54px; transform-origin: 50% 0; animation-delay: -3s; }
+@keyframes breeze { 50% { transform: rotate(3deg); } }
+.swimmer { position: absolute; z-index: 2; bottom: 34px; width: clamp(54px, 8vw, 96px); height: clamp(54px, 8vw, 96px); animation: bob 4s ease-in-out infinite; }
+.swimmer.one { left: 4%; }
+.swimmer.two { right: 5%; animation-delay: -1.4s; }
+.swimmer.three { left: 17%; animation-delay: -2.6s; scale: .72; }
+@keyframes bob { 0%, 100% { transform: rotate(-7deg); } 50% { transform: translateY(-9px) rotate(7deg); } }
 .waves i:nth-child(1) { z-index: 0; bottom: 34px; filter: brightness(1.55); animation-duration: 17s; animation-direction: reverse; }
 .waves i:nth-child(2) { bottom: 15px; filter: brightness(1.24); animation-duration: 13s; }
 @keyframes drift { to { transform: translateX(-240px); } }
@@ -146,7 +155,10 @@ button.remove { flex: none; width: 44px; padding: 0; background: none; font-size
 
 main { background: linear-gradient(#147a80, #0f5f6d 35%, #0a3f52 75%, var(--deep)); padding: 24px 0 120px; }
 .stop { max-width: 1080px; margin: 0 auto; padding: 48px 16px 56px; }
-.stop-head { color: var(--shell); margin-bottom: 26px; }
+.stop-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; color: var(--shell); margin-bottom: 26px; }
+.stop-head .mascot { margin-bottom: -30px; }
+.mascot { flex: none; width: clamp(76px, 12vw, 120px); height: clamp(76px, 12vw, 120px); transform-origin: 50% 100%; animation: hop 5s ease-in-out infinite; }
+@keyframes hop { 0%, 84%, 100% { transform: none; } 88% { transform: scale(1.08, .9); } 93% { transform: translateY(-14px) scale(.96, 1.05); } 97% { transform: scale(1.05, .94); } }
 .stop-head h2 { font-size: clamp(36px, 6vw, 60px); }
 .intro { margin-top: 10px; font-size: 19px; max-width: 36em; }
 .add { display: block; margin: 24px auto 0; }
@@ -157,10 +169,10 @@ main { background: linear-gradient(#147a80, #0f5f6d 35%, #0a3f52 75%, var(--deep
 @media (min-width: 760px) { .harbour { grid-template-columns: repeat(4, 1fr); gap: 20px; } }
 .date-card { display: flex; flex-direction: column; background: var(--shell); border-radius: var(--round); overflow: hidden; transition: opacity .4s; }
 .date-card.passed { opacity: .62; }
-.date-card.locked { grid-column: 1 / -1; order: -1; box-shadow: 0 0 0 5px var(--daffodil); }
+.date-card.locked { grid-column: 1 / -1; order: -1; box-shadow: 0 0 0 5px var(--coral); }
 .tank {
   position: relative;
-  height: 236px;
+  height: 256px;
   min-height: 0;
   padding: 0;
   border-radius: 0;
@@ -171,7 +183,7 @@ main { background: linear-gradient(#147a80, #0f5f6d 35%, #0a3f52 75%, var(--deep
 .tank:hover { background: linear-gradient(#d3eef1, #ffe9b3); }
 .tank:active { transform: none; }
 .tank:focus-visible { outline-offset: -5px; box-shadow: none; }
-.leading .tank { background: linear-gradient(#ffe9a8, #ffd98a); }
+.locked .tank { background: linear-gradient(#ffe9a8, #ffd98a); }
 .when { position: absolute; top: 12px; left: 14px; right: 10px; display: flex; flex-direction: column; font-weight: 500; font-size: 15px; line-height: 1.35; }
 .when strong { font: 400 25px/1.1 'Lilita One', system-ui, sans-serif; }
 .tag { align-self: start; font-weight: 700; color: #a5301b; }
@@ -179,7 +191,7 @@ main { background: linear-gradient(#147a80, #0f5f6d 35%, #0a3f52 75%, var(--deep
   position: absolute;
   inset: 0;
   /* No votes: low water. Everyone says yes: up to just under the date. */
-  transform: translateY(calc(82% - var(--level, 0) * 34%));
+  transform: translateY(calc(82% - var(--level, 0) * 30%));
   transition: transform 1.1s cubic-bezier(.3, 1.35, .5, 1);
   background: linear-gradient(#2fa3a6, #147a80 60%);
 }
@@ -215,12 +227,35 @@ main { background: linear-gradient(#147a80, #0f5f6d 35%, #0a3f52 75%, var(--deep
 .mini-crew .avatar { width: 26px; height: 26px; font-size: 14px; margin: 0 -2px; box-shadow: 0 0 0 1.5px var(--shell); }
 .avatar.more { font-size: 12px; font-weight: 700; }
 .count { padding: 10px 14px 0; font-size: 14px; color: var(--ink-soft); }
+
+/* Your own answer colours the bottom of each card, so all your days show at once. */
+.date-card { --mine: transparent; border: 4px solid var(--mine); }
+.mine { padding: 2px 14px 0; font-weight: 700; }
+.date-card[data-mine=ja] { --mine: #ffcf33; background: #ffe48a; }
+.date-card[data-mine=ja] .count { color: #4c4a2c; }
+.date-card[data-mine=ja] .mine::before { content: '✓ '; }
+.date-card[data-mine=maaske] { --mine: #a9dcd6; background: #dff3ee; }
+.date-card[data-mine=nej] { --mine: #c3cdcf; background: #dfe5e5; }
+.date-card[data-mine=mangler] { --mine: var(--shell); }
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 18px;
+  padding: 16px 20px;
+  background: var(--shell);
+  border-radius: var(--round);
+}
+.progress strong { display: block; font-size: 19px; }
+.captain { position: absolute; left: 12px; bottom: 54px; height: 40px; }
+.mini-boat .captain { display: none; width: 40px; }
+.leading .mini-boat .captain { display: block; }
 .votes { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 4px; padding: 8px; }
-.vote { min-height: 46px; padding: 4px 0; font-size: 15px; background: #f3e7cc; border-radius: 14px; }
+.vote { min-height: 46px; padding: 4px 0; font-size: 15px; background: #fff; box-shadow: inset 0 0 0 2px var(--line); border-radius: 14px; }
 .vote[aria-pressed=true] { color: #fff; }
-.vote.ja[aria-pressed=true] { background: #147a80; }
-.vote.maaske[aria-pressed=true] { background: var(--daffodil); color: var(--ink); }
-.vote.nej[aria-pressed=true] { background: #5b6f78; }
+.vote[aria-pressed=true] { background: var(--ink); }
 
 /* ---------- Food and drinks ---------- */
 
@@ -252,6 +287,7 @@ main { background: linear-gradient(#147a80, #0f5f6d 35%, #0a3f52 75%, var(--deep
 .games h3 { overflow-wrap: anywhere; }
 .by { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .games .by { margin-top: auto; }
+.empty-note .mascot { display: block; margin: 0 auto 10px; }
 .empty-note { color: var(--shell); border: 2px dashed rgb(255 248 234 / .5); border-radius: var(--round); padding: 26px 20px; text-align: center; }
 
 /* ---------- Location ---------- */
@@ -279,8 +315,15 @@ a { color: inherit; font-weight: 700; }
 footer { max-width: 1080px; margin: 0 auto; padding: 20px 26px; display: flex; justify-content: space-between; align-items: end; font-size: 34px; }
 .hidden-egg { background: none; padding: 0; width: 48px; font-size: 26px; opacity: .55; }
 .hidden-egg:hover { background: none; opacity: 1; }
-.fish { animation: swim 14s ease-in-out infinite; }
-@keyframes swim { 50% { transform: translate(22vw, -14px); } }
+.lily { width: 44px; height: 82px; }
+.lily.tall { width: 58px; height: 108px; }
+.sunk { width: 34px; height: 44px; rotate: 14deg; }
+.diver { width: 64px; height: 64px; margin-bottom: 34px; animation: swim 9s ease-in-out infinite; }
+.diver.late { animation-delay: -4s; }
+@keyframes swim { 50% { transform: translate(-18px, -26px) rotate(-10deg); } }
+@media (max-width: 620px) { footer { padding: 20px 12px; } .diver.late, .lily.tall, footer .sunk:nth-of-type(4) { display: none; } .swimmer.three { display: none; } }
+/* On a phone the title needs the room. */
+@media (max-width: 620px) { .branch { width: 132px; } .branch.right { display: none; } }
 
 /* ---------- Login ---------- */
 

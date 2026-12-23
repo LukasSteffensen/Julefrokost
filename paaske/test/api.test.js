@@ -91,6 +91,10 @@ test('dates: vote, change, withdraw, add, lock', async () => {
   await emma('stem', { id: 4, svar: 'ja' });
   assert.equal((await emma('stem', { id: 4, svar: 'nej' })).votes.length, 1);
   assert.equal((await emma('stem', { id: 4, svar: null })).votes.length, 0);
+  await emma('stem', { id: 2, svar: 'ja' });
+  const rest = (await emma('stemResten', { svar: 'nej' })).votes;
+  assert.equal(rest.length, 8);
+  assert.deepEqual(rest.filter((v) => v.answer === 'ja').map((v) => v.option_id), [2]);
   assert.equal((await emma('tilfoejDato', { dag: '2027-05-01', tid: '13:00' })).dates.length, 9);
   assert.equal((await emma('tilfoejDato', { dag: '2027-05-01', tid: '13:00' })).status, 409);
   assert.equal((await emma('tilfoejDato', { dag: '2027-02-30', tid: '13:00' })).status, 400);

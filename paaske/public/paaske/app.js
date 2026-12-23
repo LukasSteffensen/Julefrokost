@@ -39,6 +39,16 @@ function shape(viewBox, className, ...paths) {
   return svg;
 }
 
+// One of the drawings in index.html.
+function drawing(name, className) {
+  const svg = shape('0 0 100 100', className);
+  svg.removeAttribute('viewBox');
+  const use = document.createElementNS(SVG, 'use');
+  use.setAttribute('href', `#${name}`);
+  svg.append(use);
+  return svg;
+}
+
 const person = (id) => data.users.find((u) => u.id === id);
 const isMe = (id) => id === data.mig.id;
 const isHost = () => isMe(data.party.host_id);
@@ -244,24 +254,24 @@ function showChoosePassword(me) {
 
 const sections = {};
 
-function section(id, title, intro) {
+function section(id, title, intro, mascot) {
   const body = h('div', { class: 'body' });
   const introNode = h('p', { class: 'intro' }, intro);
   sections[id] = { body, intro: introNode };
-  return h('section', { id, class: 'stop' }, h('div', { class: 'stop-head' }, h('h2', {}, title), introNode), body);
+  return h('section', { id, class: 'stop' }, h('div', { class: 'stop-head' }, h('div', {}, h('h2', {}, title), introNode), drawing(mascot, 'mascot')), body);
 }
 
 function buildPage() {
   dateCards.clear();
   main.replaceChildren(
-    section('dato', 'Hvornår sejler vi?', ''),
-    section('mad', 'Hvad er der i kabyssen?', ''),
-    section('spil', 'Hvad laver vi om bord?', 'Tager du et spil eller en leg med? Skriv det her, så alle kan glæde sig.'),
-    section('sted', 'Hvor lægger vi til?', ''),
+    section('dato', 'Hvornår sejler vi?', '', 'chick-shell'),
+    section('mad', 'Hvad er der i kabyssen?', '', 'chick'),
+    section('spil', 'Hvad laver vi om bord?', 'Tager du et spil eller en leg med? Skriv det her, så alle kan glæde sig.', 'chick-shell'),
+    section('sted', 'Hvor lægger vi til?', '', 'chick-diver'),
     h('footer', {},
-      h('span', { class: 'fish', 'aria-hidden': 'true' }, '🐟'),
+      drawing('lily', 'lily'), drawing('egg-stripes', 'sunk'), drawing('chick-diver', 'diver'), drawing('egg-dots', 'sunk'), drawing('lily', 'lily tall'),
       h('button', { class: 'hidden-egg', 'aria-label': 'Et gemt påskeæg', onclick: (e) => { confetti(e.currentTarget); toast('Du fandt påskeægget på havets bund!'); } }, '🥚'),
-      h('span', { 'aria-hidden': 'true' }, '🦀')),
+      drawing('egg-band', 'sunk'), drawing('chick-diver', 'diver late'), drawing('lily', 'lily')),
   );
   $('#nav').hidden = false;
   const observer = new IntersectionObserver((entries) => {
@@ -309,7 +319,7 @@ function renderHero() {
     line.replaceChildren(h('strong', {}, left), h('br'), `${capital(weekday(locked))} den ${dayText(locked)} ${clock(locked)}`);
   } else {
     const missing = data.dates.filter((d) => !data.votes.some((v) => v.option_id === d.id && isMe(v.user_id))).length;
-    line.textContent = missing ? `Du mangler at stemme på ${missing} ${missing === 1 ? 'dato' : 'datoer'}.` : 'Du har stemt på alle datoer. Nu venter vi på vinden.';
+    line.textContent = missing ? `Du mangler at svare på ${missing} ${missing === 1 ? 'dato' : 'datoer'}.` : 'Du har svaret på alle datoer. Nu venter vi på vinden.';
   }
 }
 
@@ -320,10 +330,11 @@ const dateCards = new Map(); // option id -> its nodes, kept so the water can mo
 function newDateCard(option) {
   const c = {
     date: h('strong'), when: h('span'), tag: h('span', { class: 'tag' }), crew: h('div', { class: 'mini-crew' }),
-    count: h('span', { class: 'count' }), buttons: {},
+    count: h('span', { class: 'count' }), mine: h('span', { class: 'mine' }), buttons: {},
   };
   const boat = h('div', { class: 'mini-boat' },
     shape('0 0 120 60', 'mini-flag', ['M58 6h4v54h-4z', 'mast'], ['M62 6L100 17 62 28Z', 'flag']),
+    drawing('chick', 'captain'),
     c.crew,
     shape('0 0 120 52', 'mini-hull',
       ['M3 12L12 3 21 11 31 2 41 11 51 2 60 11 69 2 79 11 89 2 99 11 108 3 117 12C115 38 90 51 60 51S5 38 3 12Z', 'shell'],
@@ -339,7 +350,7 @@ function newDateCard(option) {
       },
     }, label);
   }
-  c.node = h('article', { class: 'date-card' }, tank, c.count, h('div', { class: 'votes', role: 'group', 'aria-label': `Din stemme på ${dayText(option)}` }, ...Object.values(c.buttons)));
+  c.node = h('article', { class: 'date-card' }, tank, c.count, c.mine, h('div', { class: 'votes', role: 'group', 'aria-label': `Din stemme på ${dayText(option)}` }, ...Object.values(c.buttons)));
   c.tank = tank;
   return c;
 }
@@ -352,12 +363,13 @@ function renderDates() {
   const locked = data.party.locked_option_id;
   intro.textContent = locked
     ? 'Datoen er valgt. Skriv den i kalenderen!'
-    : leaders.length === 1 ? `Stemmerne løfter bådene. ${capital(dayText(leaders[0].option))} fører lige nu.` : 'Stemmerne løfter bådene. Den højeste båd vinder.';
+    : 'Svar på alle datoerne, og sig ja til alle de dage, du kan. Hvert ja løfter båden.';
 
   if (!body.firstChild) {
-    body.append(h('div', { class: 'harbour' }), h('button', { class: 'add', 'data-key': 'ny-dato', onclick: openNewDate }, 'Foreslå en anden dato'));
+    body.append(h('div', { class: 'harbour' }), h('div', { class: 'progress' }), h('button', { class: 'add', 'data-key': 'ny-dato', onclick: openNewDate }, 'Foreslå en anden dato'));
   }
   const harbour = body.firstChild;
+  renderProgress(harbour.nextSibling, locked);
   for (const [id, card] of dateCards) {
     if (!data.dates.some((d) => d.id === id)) { card.node.remove(); dateCards.delete(id); }
   }
@@ -369,7 +381,7 @@ function renderDates() {
     const isLocked = locked === option.id;
     card.date.textContent = dayText(option);
     card.when.textContent = `${weekday(option)} ${clock(option)}`;
-    card.tag.textContent = isLocked ? 'Valgt' : HOLIDAYS[option.day] ?? '';
+    card.tag.textContent = isLocked ? 'Valgt' : [HOLIDAYS[option.day], !locked && best > 0 && score === best && (leaders.length > 1 ? 'Fører, delt' : 'Fører')].filter(Boolean).join(' · ');
     card.node.style.setProperty('--level', score / data.users.length);
     card.node.style.setProperty('--egg', COLORS[option.id % COLORS.length].hex);
     card.node.style.setProperty('--egg2', COLORS[(option.id + 3) % COLORS.length].hex);
@@ -382,8 +394,24 @@ function renderDates() {
     card.count.textContent = `${yes.length} ja, ${maybe.length} måske, ${no.length} nej`;
     card.tank.setAttribute('aria-label', `${dayText(option)}, ${weekday(option)} ${clock(option)}. ${card.count.textContent}. Se hvem.`);
     const mine = data.votes.find((v) => v.option_id === option.id && isMe(v.user_id))?.answer;
+    card.mine.textContent = { ja: 'Du kan', maaske: 'Du kan måske', nej: 'Du kan ikke' }[mine] ?? 'Kan du?';
+    card.node.dataset.mine = mine ?? 'mangler';
     for (const [answer, button] of Object.entries(card.buttons)) button.setAttribute('aria-pressed', String(answer === mine));
   });
+}
+
+// How far you are, and one tap for the dates that are left.
+function renderProgress(box, locked) {
+  const mine = data.votes.filter((v) => isMe(v.user_id));
+  const left = data.dates.length - mine.length;
+  const yes = mine.filter((v) => v.answer === 'ja').length;
+  box.hidden = Boolean(locked);
+  const rest = (svar, label, className) =>
+    h('button', { class: className, 'data-key': `rest-${svar}`, onclick: (e) => act('stemResten', { svar }, { from: svar === 'ja' ? e.currentTarget : null }) }, label);
+  box.replaceChildren(
+    h('p', {}, h('strong', {}, left ? `Du har svaret på ${mine.length} af ${data.dates.length} datoer` : 'Du har svaret på alle datoer'),
+      left ? 'Mangler du kun at svare det samme på resten?' : `Du har sagt ja til ${yes} af ${data.dates.length}. Du kan altid ændre dine svar.`),
+    ...(left ? [h('div', { class: 'row' }, rest('ja', 'Ja til resten', 'small'), rest('nej', 'Nej til resten', 'quiet small'))] : []));
 }
 
 function openDate(id) {
@@ -466,7 +494,7 @@ function renderGames() {
         (isMe(g.user_id) || data.mig.admin) && h('div', { class: 'row' },
           h('button', { class: 'quiet small', 'data-key': `s${g.id}`, onclick: () => openGame(g) }, 'Ret'),
           h('button', { class: 'quiet small', onclick: () => confirmDialog('Fjern spillet?', `${g.title} bliver slettet.`, 'Fjern', () => act('fjernSpil', { id: g.id })) }, 'Fjern')))))
-      : h('p', { class: 'empty-note' }, 'Ingen har meldt et spil ind endnu. Æggetrilning tæller også.'),
+      : h('div', { class: 'empty-note' }, drawing('chick-shell', 'mascot'), 'Ingen har meldt et spil ind endnu. Æggetrilning tæller også.'),
     h('button', { class: 'add', 'data-key': 'nyt-spil', onclick: () => openGame() }, 'Jeg tager et spil med'),
   );
 }
