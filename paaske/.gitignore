@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+# Names and one-time passwords stay on this PC
+deltagere.txt
+engangskoder*.txt

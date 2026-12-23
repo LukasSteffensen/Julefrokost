@@ -1,0 +1,22 @@
+{
+  "name": "paaskefrokost",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Only these addresses go to this page. The rest of julebaad.dk is still the game.
+  "routes": [
+    { "pattern": "julebaad.dk/paaske", "zone_name": "julebaad.dk" },
+    { "pattern": "julebaad.dk/paaske/*", "zone_name": "julebaad.dk" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "paaskefrokost",
+      // Filled in by scripts/setup.mjs the first time it runs online.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
