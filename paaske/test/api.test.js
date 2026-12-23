@@ -44,6 +44,12 @@ async function loggedIn(name) {
   return call;
 }
 
+test('the bare local address leads to the page', async () => {
+  const response = await worker.fetch(new Request('http://localhost:8787/'), env);
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('Location'), '/paaske/');
+});
+
 test('nothing is shown without a login', async () => {
   const call = person();
   for (const action of ['hent', 'stem', 'nyKode', 'findesIkke']) {

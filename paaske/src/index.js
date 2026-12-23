@@ -223,6 +223,8 @@ async function handleApi(request, env, action) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    // Only happens when trying the page locally: on julebaad.dk, / is the game.
+    if (pathname === '/') return new Response(null, { status: 302, headers: { Location: '/paaske/' } });
     const action = pathname.match(/^\/paaske\/api\/([A-Za-z]+)$/)?.[1];
     if (!action) return new Response('Siden findes ikke.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     try {
