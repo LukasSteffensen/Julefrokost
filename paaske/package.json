@@ -1,0 +1,15 @@
+{
+  "name": "paaskefrokost",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Planning page for the påskefrokost, at julebaad.dk/paaske",
+  "scripts": {
+    "lokalt": "node scripts/setup.mjs --local",
+    "online": "node scripts/setup.mjs --remote",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

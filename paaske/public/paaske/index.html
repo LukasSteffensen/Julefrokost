@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffd98a">
+  <title>Påskefrokost</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐣</text></svg>">
+  <link rel="preload" href="/paaske/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/paaske/style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="sun" aria-hidden="true"></div>
+    <div id="account" class="account"></div>
+    <div class="hero-text">
+      <h1>Påske&shy;frokost</h1>
+      <p id="hero-line"></p>
+    </div>
+    <div class="ship" aria-hidden="true">
+      <svg class="sail" viewBox="0 0 400 250">
+        <rect x="196" y="8" width="8" height="242" rx="4" fill="#7a4a2b"/>
+        <path d="M212 26C300 70 338 140 344 206L212 206Z" fill="#fffaf0"/>
+        <path d="M212 118C258 122 296 120 325 146L336 174C290 156 250 152 212 152Z" fill="#ff7a59"/>
+        <path d="M188 52C130 100 92 150 78 206L188 206Z" fill="#ffcf33"/>
+        <path class="pennant" d="M204 8L252 20 204 34Z" fill="#ff7a59"/>
+      </svg>
+      <div id="crew" class="crew"></div>
+      <svg class="hull" viewBox="0 0 400 150">
+        <defs><clipPath id="hull-shape"><path d="M8 30L34 6 60 28 88 4 116 27 146 5 174 28 202 6 230 28 258 5 286 27 314 4 342 28 368 6 392 30C388 112 296 148 200 148S12 112 8 30Z"/></clipPath></defs>
+        <g clip-path="url(#hull-shape)">
+          <rect width="400" height="150" fill="#fff3dc"/>
+          <rect y="52" width="400" height="26" fill="#2fb5ad"/>
+          <path d="M0 78L20 96 40 78 60 96 80 78 100 96 120 78 140 96 160 78 180 96 200 78 220 96 240 78 260 96 280 78 300 96 320 78 340 96 360 78 380 96 400 78V52H0Z" fill="#2fb5ad"/>
+          <g fill="#ffcf33"><circle cx="50" cy="65" r="7"/><circle cx="100" cy="65" r="7"/><circle cx="150" cy="65" r="7"/><circle cx="200" cy="65" r="7"/><circle cx="250" cy="65" r="7"/><circle cx="300" cy="65" r="7"/><circle cx="350" cy="65" r="7"/></g>
+          <rect y="112" width="400" height="40" fill="#ff7a59"/>
+          <path d="M392 0V150H200C300 140 360 100 392 0Z" fill="#0b3140" opacity=".08"/>
+        </g>
+      </svg>
+    </div>
+    <div class="waves" aria-hidden="true"><i></i><i></i><i></i></div>
+  </header>
+
+  <main id="main"></main>
+
+  <nav id="nav" class="nav" aria-label="Afsnit" hidden>
+    <a href="#dato">Dato</a>
+    <a href="#mad">Mad</a>
+    <a href="#spil">Spil</a>
+    <a href="#sted">Sted</a>
+  </nav>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">Siden kræver JavaScript.</p></noscript>
+  <script type="module" src="/paaske/app.js"></script>
+</body>
+</html>
